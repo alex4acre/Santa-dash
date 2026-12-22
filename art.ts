@@ -1,0 +1,83 @@
+// All the hand-drawn pictures. The colors come from the palette in pxt.json.
+namespace Art {
+    // Santa without legs, facing right
+    export const BODY = img`
+        . . . . . 2 2 2 2 . . . . . . .
+        . . . . 2 2 2 2 2 2 . . . . . .
+        . 1 1 2 2 2 2 2 2 2 2 . . . . .
+        . 1 1 . 1 1 1 1 1 1 1 1 . . . .
+        . . . . . d d d d f d . . . . .
+        . e e e . 1 d d d d d 3 . . . .
+        e e e e e 1 1 1 1 1 1 1 . . . .
+        e e e e e 2 1 1 1 1 1 1 . . . .
+        e 4 e e e 2 2 1 1 1 1 2 . . . .
+        e 4 e e e 4 2 2 1 1 2 2 2 . . .
+        e e 4 e e 4 2 2 2 2 2 f f . . .
+        . e e e f f f f 5 5 f f . . . .
+        . . . . 4 2 2 2 2 2 2 . . . . .
+        . . . . 1 1 1 1 1 1 1 . . . . .
+    `
+    export const LEGS = [
+        img`
+            . . . . . 2 2 . 2 2 . . . . . .
+            . . . . . f f f f f f . . . . .
+        `,
+        img`
+            . . . . 2 2 . . . 2 2 . . . . .
+            . . . f f . . . . . f f . . . .
+        `,
+        img`
+            . . . . . . 2 2 2 . . . . . . .
+            . . . . . f f f f . . . . . . .
+        `
+    ]
+    export const COOKIE = img`
+        . . d d d . .
+        . d d e d d .
+        d e d d d d d
+        d d d d e d d
+        d d e d d d d
+        . d d d e d .
+        . . e e e . .
+    `
+    export const MILK = img`
+        . . . . 2 .
+        . . . 2 . .
+        9 . . 2 . 9
+        9 1 1 1 1 9
+        9 1 1 1 1 9
+        9 1 1 1 1 9
+        9 1 1 1 1 9
+        . 9 9 9 9 .
+    `
+    export const GIFT = img`
+        . 2 . 2 .
+        7 7 2 7 7
+        7 7 2 7 7
+        2 2 2 2 2
+        7 7 2 7 7
+    `
+    export const CHIMNEY_TOP = img`
+        . 1 1 . . . . . . 1 1 1 .
+        1 1 1 1 4 4 4 4 1 1 1 1 1
+        4 4 4 4 4 4 4 4 4 4 4 4 4
+    `
+
+    // Santa's frames: 0 stand, 1 stride, 2 feet together
+    function frames(green: boolean, flip: boolean): Image[] {
+        return LEGS.map(l => {
+            const p = image.create(16, 16)
+            p.drawTransparentImage(BODY, 0, 0)
+            p.drawTransparentImage(l, 0, 14)
+            if (green) {
+                p.replace(2, 7)
+                p.replace(4, 6)
+            }
+            if (flip) p.flipX()
+            return p
+        })
+    }
+    // Player 1 wears red and player 2 wears green.
+    export const right = [frames(false, false), frames(true, false)]
+    export const left = [frames(false, true), frames(true, true)]
+}

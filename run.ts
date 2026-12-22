@@ -1,0 +1,344 @@
+// The rules of the game: Santa, the roofs and the blizzard. Nothing in this file
+// draws or plays sound, so test.ts can play thousands of roofs by itself.
+// Distances are pixels, times are seconds, and 10 pixels are one metre.
+
+const METRE = 10
+const GRAVITY = 475
+const JUMP = 170
+const CUT_JUMP = 65             // rising speed left when A is let go early
+const FULL = 10                 // cookies for a sugar rush
+const RUSH_TIME = 4
+const LEAD = 68                 // farthest Santa can get ahead of the blizzard
+
+enum Snow { Packed, Ice, Loose }
+enum Sound { Jump, Drop, Deliver, Miss, Eat, Rush, Rumble }
+
+// How far between easy (0) and hard (1) the game is at a distance in metres.
+function ramp(m: number) { return 1 - Math.exp(-Math.max(0, m) / 700) }
+function stormSpeed(m: number) { return 37 + 54 * ramp(m) }
+function runSpeed(m: number) { return 68 + 41 * ramp(m) }
+
+function between(a: number, b: number) { return a + Math.random() * (b - a) }
+function clamp(v: number, a: number, b: number) { return Math.max(a, Math.min(b, v)) }
+
+class Chimney {
+    delivered = false
+    constructor(public x: number, public y: number, public smoky: boolean, public phase: number) { }
+}
+
+class Roof {
+    chimneys: Chimney[] = []
+    drifts: number[] = []       // x of each pile of deep snow
+    sink = 0                    // how far a collapsing roof has dropped
+    sinkSpeed = 0
+    timer = -1                  // loose snow: seconds until it goes
+    color = 6
+    constructor(public x: number, public w: number, public y0: number, public y1: number, public snow: Snow) { }
+    top(x: number) {
+        return this.y0 + (this.y1 - this.y0) * clamp((x - this.x) / this.w, 0, 1) + this.sink
+    }
+    end() { return this.x + this.w }
+}
+
+class Treat { constructor(public x: number, public y: number, public milk: boolean) { } }
+class Gift { vy = 15; constructor(public x: number, public y: number, public vx: number) { } }
+
+const DRIFT_WIDTH = 26
+
+class Run {
+    // Santa: x is his middle, y is the bottom of his boots
+    x = 20
+    y = 85
+    vx = 0
+    vy = 0
+    face = 1
+    stride = 0
+    on: Roof = null
+
+    // buttons, set from outside
+    dir = 0
+    holdJump = false
+
+    storm = -48
+    time = 0
+    farthest = 0
+    delivered = 0
+    cookies = 0
+    rush = 0
+    ending = ""                 // why the run ended, or "" while it is going
+    roofs: Roof[] = []
+    treats: Treat[] = []
+    gifts: Gift[] = []
+
+    say: (message: string) => void = null
+    sound: (s: Sound) => void = null
+    puff: (x: number, y: number, color: number) => void = null
+
+    private moving = false      // the blizzard waits for the first step
+    private wantJump = 0        // A was pressed this recently
+    private ledge = 0           // was on a roof this recently
+    private airJump = false
+    private rising = false
+    private wait = 0
+    private lastMilk = 0
+    private hadIce = false
+    private told: string[] = []
+
+    constructor() { while (this.roofs.length < 5) this.addRoof() }
+
+    metres() { return Math.floor(this.farthest) }
+    smoking(c: Chimney) { return c.smoky && (this.time + c.phase) % 2.1 < 0.95 }
+
+    // ------------------------------------------------------------ buttons
+    jump() { this.holdJump = true; this.wantJump = 0.12 }
+
+    drop() {
+        if (this.wait > 0) return
+        this.wait = 0.28
+        this.gifts.push(new Gift(this.x, this.y - 6, this.vx * 0.35))
+        this.play(Sound.Drop)
+    }
+
+    startRush() {
+        if (this.cookies < FULL || this.rush > 0) return
+        this.cookies = 0
+        this.rush = RUSH_TIME
+        this.airJump = true
+        this.play(Sound.Rush)
+        this.tell("SUGAR RUSH! JUMP TWICE")
+    }
+
+    // ------------------------------------------------------------ level
+    private addRoof() {
+        const last = this.roofs.length ? this.roofs[this.roofs.length - 1] : null
+        if (!last) {
+            const first = new Roof(-90, 260, 85, 85, Snow.Packed)
+            first.chimneys.push(new Chimney(118, 74, false, 0))
+            this.roofs.push(first)
+            return
+        }
+        const m = last.end() / METRE
+        const run = runSpeed(m)
+
+        let snow = Snow.Packed
+        const k = Math.random()
+        if (m > 45 && (k < 0.34 || !this.hadIce)) { snow = Snow.Ice; this.hadIce = true }
+        else if (m > 130 && k < 0.52) snow = Snow.Loose
+
+        const w = run * between(1.7, 2.9)
+        const y0 = clamp(last.y1 + between(-15, 14), 62, 98)
+        let y1 = y0
+        if (m > 80 && snow != Snow.Loose && Math.random() < 0.35)
+            y1 = clamp(y0 + between(-0.1, 0.17) * w, 62, 100)
+
+        // The gap is always a fraction of what a running jump can clear.
+        const up = last.y1 - y0
+        const air = (JUMP + Math.sqrt(JUMP * JUMP - 2 * GRAVITY * up)) / GRAVITY
+        const gap = run * air * between(0.36, 0.45 + 0.15 * ramp(m))
+        const r = new Roof(last.end() + gap, w, y0, y1, snow)
+        r.color = [6, 4, 11, 14][Math.randomRange(0, 3)]
+
+        if (snow != Snow.Loose) {
+            // Leave room to land a full jump after each obstacle, even downhill.
+            if (w > run * 2.5 && Math.random() < 0.7) {
+                this.addChimney(r, 0.34, m)
+                if (Math.random() < 0.5) this.addChimney(r, 0.68, m)
+                else r.drifts.push(r.x + w * 0.68)
+            } else if (Math.random() < 0.75) this.addChimney(r, between(0.46, 0.57), m)
+            else if (m > 30) r.drifts.push(r.x + w * between(0.4, 0.52))
+        }
+        if (Math.random() < 0.6) {
+            const high = Math.min(last.y1, y0)
+            for (let i = 0; i < 3; i++)
+                this.treats.push(new Treat(last.end() + gap * (i + 0.5) / 3, high - (i == 1 ? 27 : 22), false))
+        }
+        if (m > 90 && m - this.lastMilk > 190) {
+            this.lastMilk = m
+            this.treats.push(new Treat(r.x + w * 0.25, r.top(r.x + w * 0.25) - 22, true))
+        }
+        this.roofs.push(r)
+    }
+
+    private addChimney(r: Roof, part: number, m: number) {
+        const x = r.x + r.w * part
+        r.chimneys.push(new Chimney(x, r.top(x) - between(9, 12), m > 200 && Math.random() < 0.45, between(0, 2)))
+    }
+
+    // ------------------------------------------------------------ one tick
+    step(dt: number) {
+        if (this.ending) return
+        this.time += dt
+        this.wait -= dt
+        this.ledge -= dt
+        this.wantJump -= dt
+        this.rush = Math.max(0, this.rush - dt)
+        const m = this.x / METRE
+
+        this.moveSanta(dt, m)
+        this.moveRoofs(dt)
+        this.gifts = this.gifts.filter(g => this.moveGift(g, dt))
+        this.treats = this.treats.filter(t => this.keepTreat(t))
+
+        if (this.dir) this.moving = true
+        if (this.moving) this.storm += stormSpeed(m) * dt
+        this.storm = Math.max(this.storm, this.x - LEAD)
+        this.farthest = Math.max(this.farthest, (this.x - 20) / METRE)
+
+        while (this.roofs[0].end() < this.storm - 50) this.roofs.shift()
+        while (this.roofs[this.roofs.length - 1].x < this.storm + 340) this.addRoof()
+
+        if (this.y > 140) this.ending = "YOU FELL!"
+        else if (this.storm + 2 > this.x) this.ending = "SNOWED IN!"
+    }
+
+    private moveSanta(dt: number, m: number) {
+        const rushing = this.rush > 0
+        const on = this.on
+        let max = runSpeed(m) * (rushing ? 1.4 : 1)
+        let push = 425
+        let grip = 475
+        if (!on) { push = 275; grip = 62 }
+        else if (on.snow == Snow.Ice && !rushing) {
+            push = 130
+            grip = 22
+            this.once("ICE! HARD TO STOP")
+        }
+        if (on && !rushing) for (const d of on.drifts) if (Math.abs(this.x - d) < DRIFT_WIDTH / 2) {
+            max *= 0.42
+            grip = 650
+            this.once("DEEP SNOW! JUMP IT")
+        }
+
+        const speed = Math.abs(this.vx)
+        if (this.dir) this.face = this.dir
+        if (this.dir && this.vx * this.dir < max) this.vx += this.dir * push * dt
+        else this.vx -= Math.sign(this.vx) * Math.min(this.dir ? speed - max : speed, grip * dt)
+        if (on && on.snow == Snow.Ice) this.vx += (on.y1 - on.y0) / on.w * 225 * dt
+
+        if (this.wantJump > 0 && (this.ledge > 0 || this.airJump)) {
+            if (this.ledge <= 0) this.airJump = false
+            this.vy = -JUMP
+            this.on = null
+            this.ledge = 0
+            this.wantJump = 0
+            this.rising = true
+            this.play(Sound.Jump)
+        }
+        if (this.rising && !this.holdJump && this.vy < -CUT_JUMP) { this.vy = -CUT_JUMP; this.rising = false }
+
+        const oldX = this.x
+        const oldY = this.y
+        this.vy += GRAVITY * dt
+        this.x += this.vx * dt
+        this.y += this.vy * dt
+
+        // Bump into walls and chimneys, then find the highest thing under his boots.
+        let floor: Roof = null
+        let floorY = 1000
+        for (const r of this.roofs) {
+            if (this.x + 4 > r.x && this.x < r.x + 6 && this.y > r.y0 + r.sink + 5) {
+                this.x = r.x - 4
+                this.vx = Math.min(0, this.vx)
+            }
+            for (const c of r.chimneys) {
+                const top = c.y + r.sink
+                if (Math.abs(this.x - c.x) >= 9 || this.y > r.top(c.x) + 8) continue
+                if (oldY <= top + 3) {
+                    if (this.vy >= 0 && this.y >= top && top < floorY) { floor = r; floorY = top }
+                } else {
+                    const fromLeft = oldX < c.x
+                    this.x = c.x + (fromLeft ? -9 : 9)
+                    if (fromLeft == this.vx > 0) this.vx = 0
+                }
+            }
+            if (this.x + 3 > r.x && this.x - 3 < r.end() && this.vy >= 0) {
+                const top = r.top(this.x)
+                const oldTop = r.top(oldX)
+                const follow = on == r && oldY >= oldTop - 1     // stay on a downhill roof
+                if (oldY <= oldTop + 5 && (this.y >= top || follow) && top < floorY) { floor = r; floorY = top }
+            }
+        }
+        if (floor) {
+            if (!on && this.vy > 50) for (let i = 0; i < 4; i++) this.dust(this.x, floorY, 1)
+            this.y = floorY
+            this.vy = 0
+            this.ledge = 0.1
+            this.airJump = rushing
+            this.rising = false
+            if (floor.snow == Snow.Loose && floor.timer < 0) {
+                floor.timer = floor.w / runSpeed(m) * 0.95 + 0.45
+                this.once("LOOSE SNOW! KEEP RUNNING")
+                this.play(Sound.Rumble)
+            }
+        }
+        this.on = floor
+        this.stride += Math.abs(this.vx) * dt
+    }
+
+    private moveRoofs(dt: number) {
+        for (const r of this.roofs) {
+            if (r.timer < 0) continue
+            r.timer = Math.max(0, r.timer - dt)
+            if (r.timer == 0) {
+                r.sinkSpeed += 225 * dt
+                r.sink += r.sinkSpeed * dt
+            }
+        }
+    }
+
+    // Returns false once the present has landed somewhere.
+    private moveGift(g: Gift, dt: number): boolean {
+        const oldY = g.y
+        g.vy += 375 * dt
+        g.x += g.vx * dt
+        g.y += g.vy * dt
+        for (const r of this.roofs) {
+            for (const c of r.chimneys) {
+                const top = c.y + r.sink
+                if (Math.abs(g.x - c.x) > 7 || oldY > top + 1 || g.y < top) continue
+                if (this.smoking(c)) {
+                    for (let i = 0; i < 6; i++) this.dust(c.x, top, 12)
+                    this.tell("TOO HOT! WAIT FOR SMOKE")
+                    this.play(Sound.Miss)
+                } else {
+                    c.delivered = true
+                    this.delivered++
+                    this.eat(3)
+                    for (let i = 0; i < 8; i++) this.dust(c.x, top, i % 2 ? 5 : 2)
+                    this.play(Sound.Deliver)
+                }
+                return false
+            }
+            if (g.x > r.x && g.x < r.end() && g.y >= r.top(g.x) && oldY < r.top(g.x) + 8) {
+                for (let i = 0; i < 3; i++) this.dust(g.x, g.y, 7)
+                return false
+            }
+        }
+        return g.y < 150
+    }
+
+    private keepTreat(t: Treat): boolean {
+        if (Math.abs(t.x - this.x) < 8 && t.y > this.y - 19 && t.y < this.y + 4) {
+            this.eat(t.milk ? FULL : 1)
+            this.play(Sound.Eat)
+            return false
+        }
+        return t.x > this.storm - 20
+    }
+
+    private eat(n: number) {
+        if (this.rush > 0) return
+        const before = this.cookies
+        this.cookies = Math.min(FULL, before + n)
+        if (before < FULL && this.cookies == FULL) this.tell("RUSH READY! PRESS DOWN")
+    }
+
+    private once(message: string) {
+        if (this.told.indexOf(message) >= 0) return
+        this.told.push(message)
+        this.tell(message)
+    }
+    private tell(message: string) { if (this.say) this.say(message) }
+    private play(s: Sound) { if (this.sound) this.sound(s) }
+    private dust(x: number, y: number, color: number) { if (this.puff) this.puff(x, y, color) }
+}

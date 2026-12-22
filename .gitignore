@@ -1,0 +1,6 @@
+built
+node_modules
+pxt_modules
+yotta_modules
+.pxt
+*.db

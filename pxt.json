@@ -1,0 +1,30 @@
+{
+    "name": "Santa-dash",
+    "version": "0.0.0",
+    "description": "Run the rooftops, drop presents down chimneys and stay ahead of the blizzard.",
+    "dependencies": {
+        "device": "*"
+    },
+    "files": [
+        "art.ts",
+        "run.ts",
+        "draw.ts",
+        "main.ts",
+        "README.md"
+    ],
+    "public": true,
+    "targetVersions": {
+        "target": "4.1.34",
+        "targetId": "arcade"
+    },
+    "supportedTargets": [
+        "arcade"
+    ],
+    "palette": [
+        "#000000", "#ffffff", "#d92536", "#e9a19a",
+        "#8f1522", "#ffd08a", "#2f6170", "#2f9e6b",
+        "#4f6f8c", "#8fdcf2", "#75698c", "#4d4b70",
+        "#3c2b41", "#e8ad78", "#a8503c", "#12303f"
+    ],
+    "preferredEditor": "tsprj"
+}
