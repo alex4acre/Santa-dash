@@ -8,6 +8,7 @@ const JUMP = 170
 const CUT_JUMP = 65             // rising speed left when A is let go early
 const FULL = 10                 // cookies for a sugar rush
 const RUSH_TIME = 4
+const SHOVE = 10                // the blizzard pushes Santa this far ahead of its edge
 const LEAD = 68                 // farthest Santa can get ahead of the blizzard
 
 enum Snow { Packed, Ice, Loose }
@@ -23,7 +24,7 @@ function clamp(v: number, a: number, b: number) { return Math.max(a, Math.min(b,
 
 class Chimney {
     delivered = false
-    constructor(public x: number, public y: number, public smoky: boolean, public phase: number) { }
+    constructor(public x: number, public y: number, public fiery: boolean, public phase: number) { }
 }
 
 class Roof {
@@ -74,6 +75,7 @@ class Run {
     sound: (s: Sound) => void = null
     puff: (x: number, y: number, color: number) => void = null
 
+    private trapped = false     // a chimney is blocking his way right now
     private moving = false      // the blizzard waits for the first step
     private wantJump = 0        // A was pressed this recently
     private ledge = 0           // was on a roof this recently
@@ -87,7 +89,8 @@ class Run {
     constructor() { while (this.roofs.length < 5) this.addRoof() }
 
     metres() { return Math.floor(this.farthest) }
-    smoking(c: Chimney) { return c.smoky && (this.time + c.phase) % 2.1 < 0.95 }
+    // Fires flare up and die down again. Only a flare burns.
+    burning(c: Chimney) { return c.fiery && (this.time + c.phase) % 2.1 < 0.95 }
 
     // ------------------------------------------------------------ buttons
     jump() { this.holdJump = true; this.wantJump = 0.12 }
@@ -187,8 +190,9 @@ class Run {
         while (this.roofs[0].end() < this.storm - 50) this.roofs.shift()
         while (this.roofs[this.roofs.length - 1].x < this.storm + 340) this.addRoof()
 
+        if (this.ending) return
         if (this.y > 140) this.ending = "YOU FELL!"
-        else if (this.storm + 2 > this.x) this.ending = "SNOWED IN!"
+        else if (this.trapped && this.storm > this.x + 1) this.ending = "SNOWED IN!"
     }
 
     private moveSanta(dt: number, m: number) {
@@ -232,9 +236,19 @@ class Run {
         this.x += this.vx * dt
         this.y += this.vy * dt
 
+        // The blizzard shoves him along, even off a roof. It only gets him when a
+        // chimney holds him in place.
+        this.trapped = false
+        if (this.x < this.storm + SHOVE) {
+            this.x = this.storm + SHOVE
+            this.vx = Math.max(this.vx, stormSpeed(m))
+            this.once("THE BLIZZARD PUSHES!")
+        }
+
         // Bump into walls and chimneys, then find the highest thing under his boots.
         let floor: Roof = null
         let floorY = 1000
+        let hot = false
         for (const r of this.roofs) {
             if (this.x + 4 > r.x && this.x < r.x + 6 && this.y > r.y0 + r.sink + 5) {
                 this.x = r.x - 4
@@ -242,11 +256,13 @@ class Run {
             }
             for (const c of r.chimneys) {
                 const top = c.y + r.sink
+                if (c.fiery && c.x > this.x && c.x < this.x + 80) this.once("FIRE! DO NOT LAND ON IT")
                 if (Math.abs(this.x - c.x) >= 9 || this.y > r.top(c.x) + 8) continue
                 if (oldY <= top + 3) {
-                    if (this.vy >= 0 && this.y >= top && top < floorY) { floor = r; floorY = top }
+                    if (this.vy >= 0 && this.y >= top && top < floorY) { floor = r; floorY = top; hot = this.burning(c) }
                 } else {
                     const fromLeft = oldX < c.x
+                    if (fromLeft) this.trapped = true
                     this.x = c.x + (fromLeft ? -9 : 9)
                     if (fromLeft == this.vx > 0) this.vx = 0
                 }
@@ -262,6 +278,10 @@ class Run {
             if (!on && this.vy > 50) for (let i = 0; i < 4; i++) this.dust(this.x, floorY, 1)
             this.y = floorY
             this.vy = 0
+            if (hot) {
+                for (let i = 0; i < 12; i++) this.dust(this.x, floorY, i % 2 ? 5 : 14)
+                this.ending = "BURNED!"
+            }
             this.ledge = 0.1
             this.airJump = rushing
             this.rising = false
@@ -296,9 +316,9 @@ class Run {
             for (const c of r.chimneys) {
                 const top = c.y + r.sink
                 if (Math.abs(g.x - c.x) > 7 || oldY > top + 1 || g.y < top) continue
-                if (this.smoking(c)) {
+                if (this.burning(c)) {
                     for (let i = 0; i < 6; i++) this.dust(c.x, top, 12)
-                    this.tell("TOO HOT! WAIT FOR SMOKE")
+                    this.tell("FIRE! WAIT TO DROP")
                     this.play(Sound.Miss)
                 } else {
                     c.delivered = true

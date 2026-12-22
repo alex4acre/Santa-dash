@@ -13,7 +13,10 @@ down the chimneys.
 
 - **Ice** is slippery, **deep snow** slows you down, and **cracked snow** falls
   away soon after you land on it.
-- **Smoking chimneys** burn presents. Wait for a gap in the smoke.
+- **The blizzard** shoves you along and can push you off a roof. It only buries
+  you if a chimney traps you.
+- **Chimney fires** flare up and die down. A flare burns presents, and burns you
+  if you land on it.
 - **Cookies** and deliveries fill the bar, and **milk** fills it at once. A sugar
   rush makes you faster and lets you jump again in mid-air.
 - **Two players** share one controller. Each has three lives, and you pass it

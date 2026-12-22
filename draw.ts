@@ -155,12 +155,19 @@ namespace Draw {
         for (let k = y + 4; k < foot; k += 3) t.fillRect(x - 4 + (k % 2) * 3, k, 3, 1, 13)
         t.drawTransparentImage(Art.CHIMNEY_TOP, x - 6, y - 1)
         if (c.delivered) t.fillRect(x - 6, y + 1, 13, 1, 7)
-        if (c.smoky) {
-            t.fillRect(x - 2, y, 4, 1, 5)
-            if (run.smoking(c)) for (let k = 0; k < 4; k++) {
-                const u = (run.time * 1.3 + k / 4) % 1
-                t.fillCircle(x + Math.sin(u * 7 + k) * 2, y - 2 - u * 15, 2 + u * 2, k % 2 ? 12 : 11)
-            }
+        if (!c.fiery) return
+        // embers glow between flares, so you can tell it apart
+        t.fillRect(x - 2, y, 5, 1, run.time % 0.4 < 0.2 ? 14 : 5)
+        if (!run.burning(c)) return
+        for (let k = -4; k <= 4; k++) {
+            const h = 11 - Math.abs(k) * 2 + Math.round(Math.sin(run.time * 22 + k * 2) * 2)
+            t.fillRect(x + k, y - h, 1, h, 2)
+            t.fillRect(x + k, y - (h * 2 / 3 | 0), 1, h * 2 / 3 | 0, 14)
+            if (Math.abs(k) < 3) t.fillRect(x + k, y - (h >> 1), 1, h >> 1, 5)
+        }
+        for (let k = 0; k < 2; k++) {
+            const u = (run.time * 1.3 + k / 2) % 1
+            t.fillCircle(x + Math.sin(u * 7 + k) * 2, y - 13 - u * 9, 1 + u * 2, 11)
         }
     }
 
@@ -211,8 +218,8 @@ namespace Draw {
         hud(t, run, who, lives)
         if (messageTime > 0) {
             const w = message.length * image.font5.charWidth + 6
-            t.fillRect(80 - (w >> 1), 20, w, 10, 15)
-            centered(t, message, 22, 1, image.font5)
+            t.fillRect(80 - (w >> 1), 107, w, 10, 15)
+            centered(t, message, 109, 1, image.font5)
         }
     }
 
