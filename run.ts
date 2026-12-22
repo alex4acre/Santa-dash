@@ -11,8 +11,11 @@ const RUSH_TIME = 4
 const SHOVE = 10                // the blizzard pushes Santa this far ahead of its edge
 const LEAD = 68                 // farthest Santa can get ahead of the blizzard
 
+const RIDE_HOUSES = 4           // houses full of chimneys on each sleigh ride
+const RIDE_HEIGHT = 36          // y of Santa's boots up there, above every flame
+
 enum Snow { Packed, Ice, Loose }
-enum Sound { Jump, Drop, Deliver, Miss, Eat, Rush, Rumble }
+enum Sound { Jump, Drop, Deliver, Miss, Eat, Rush, Rumble, Sleigh }
 
 // How far between easy (0) and hard (1) the game is at a distance in metres.
 function ramp(m: number) { return 1 - Math.exp(-Math.max(0, m) / 700) }
@@ -34,6 +37,7 @@ class Roof {
     sinkSpeed = 0
     timer = -1                  // loose snow: seconds until it goes
     color = 6
+    festive = false             // lined with chimneys for a sleigh ride
     constructor(public x: number, public w: number, public y0: number, public y1: number, public snow: Snow) { }
     top(x: number) {
         return this.y0 + (this.y1 - this.y0) * clamp((x - this.x) / this.w, 0, 1) + this.sink
@@ -43,6 +47,13 @@ class Roof {
 
 class Treat { constructor(public x: number, public y: number, public milk: boolean) { } }
 class Gift { vy = 15; constructor(public x: number, public y: number, public vx: number) { } }
+
+// Waits above a roof, carries Santa once he lands on it, then flies away.
+enum Flight { Waiting, Riding, Leaving }
+class Sleigh {
+    flight = Flight.Waiting
+    constructor(public x: number, public y: number) { }     // y is the seat
+}
 
 const DRIFT_WIDTH = 26
 
@@ -70,6 +81,7 @@ class Run {
     roofs: Roof[] = []
     treats: Treat[] = []
     gifts: Gift[] = []
+    sleigh: Sleigh = null
 
     say: (message: string) => void = null
     sound: (s: Sound) => void = null
@@ -83,6 +95,7 @@ class Run {
     private rising = false
     private wait = 0
     private lastMilk = 0
+    private nextSleigh = 120    // metres
     private hadIce = false
     private told: string[] = []
 
@@ -97,13 +110,13 @@ class Run {
 
     drop() {
         if (this.wait > 0) return
-        this.wait = 0.28
+        this.wait = this.riding() ? 0.2 : 0.28
         this.gifts.push(new Gift(this.x, this.y - 6, this.vx * 0.35))
         this.play(Sound.Drop)
     }
 
     startRush() {
-        if (this.cookies < FULL || this.rush > 0) return
+        if (this.cookies < FULL || this.rush > 0 || this.riding()) return
         this.cookies = 0
         this.rush = RUSH_TIME
         this.airJump = true
@@ -141,7 +154,13 @@ class Run {
         const r = new Roof(last.end() + gap, w, y0, y1, snow)
         r.color = [6, 4, 11, 14][Math.randomRange(0, 3)]
 
-        if (snow != Snow.Loose) {
+        if (m > this.nextSleigh && !this.sleigh) {
+            // An empty, flat roof, so there is time to line up the jump.
+            this.nextSleigh = m + between(280, 420)
+            r.snow = Snow.Packed
+            r.y1 = r.y0
+            this.sleigh = new Sleigh(r.x + w * 0.5, r.y0 - 23)
+        } else if (snow != Snow.Loose) {
             // Leave room to land a full jump after each obstacle, even downhill.
             if (w > run * 2.5 && Math.random() < 0.7) {
                 this.addChimney(r, 0.34, m)
@@ -177,7 +196,9 @@ class Run {
         this.rush = Math.max(0, this.rush - dt)
         const m = this.x / METRE
 
-        this.moveSanta(dt, m)
+        this.moveSleigh(dt, m)
+        if (this.riding()) this.ride(dt, m)
+        else this.moveSanta(dt, m)
         this.moveRoofs(dt)
         this.gifts = this.gifts.filter(g => this.moveGift(g, dt))
         this.treats = this.treats.filter(t => this.keepTreat(t))
@@ -193,6 +214,71 @@ class Run {
         if (this.ending) return
         if (this.y > 140) this.ending = "YOU FELL!"
         else if (this.trapped && this.storm > this.x + 1) this.ending = "SNOWED IN!"
+    }
+
+    riding() { return this.sleigh != null && this.sleigh.flight == Flight.Riding }
+
+    private moveSleigh(dt: number, m: number) {
+        const s = this.sleigh
+        if (!s) return
+        if (s.flight == Flight.Waiting) {
+            if (s.x - this.x < 90) this.once("JUMP ON THE SLEIGH!")
+            // his boots come down through the seat during this tick
+            const falling = this.vy >= 0 && this.y <= s.y && this.y + (this.vy + GRAVITY * dt) * dt >= s.y
+            if (falling && Math.abs(this.x - s.x) < 14) {
+                s.flight = Flight.Riding
+                this.on = null
+                this.wantJump = 0
+                this.ledge = 0
+                this.trapped = false
+                this.play(Sound.Sleigh)
+                this.tell("UP AND AWAY! PRESS B")
+                this.lineUpHouses(m)
+            }
+        } else if (s.flight == Flight.Leaving) {
+            s.x += 190 * dt
+            s.y -= 45 * dt
+        }
+        if (s.x < this.storm - 60 || s.y < -30) this.sleigh = null
+    }
+
+    // Fills the next houses with chimneys, starting past the edge of the screen.
+    private lineUpHouses(m: number) {
+        let left = RIDE_HOUSES
+        for (let i = 0; left > 0; i++) {
+            if (i == this.roofs.length) this.addRoof()
+            const r = this.roofs[i]
+            if (r.x < this.x + 95) continue
+            r.festive = true
+            r.snow = Snow.Packed
+            r.drifts = []
+            r.chimneys = []
+            for (const part of [0.2, 0.5, 0.8]) this.addChimney(r, part, 0)
+            left--
+        }
+    }
+
+    // The sleigh flies over everything. After the last festive house it lets him
+    // off at the start of a roof, so he always has somewhere to land.
+    private ride(dt: number, m: number) {
+        const s = this.sleigh
+        this.vx = Math.min(runSpeed(m) * 1.5, this.vx + 130 * dt)
+        this.vy = 0
+        this.face = 1
+        this.x += this.vx * dt
+        this.y += (RIDE_HEIGHT - this.y) * Math.min(1, 3 * dt)
+        s.x = this.x
+        s.y = this.y
+        const land = !this.roofs.some(r => r.festive && r.end() > this.x)
+            && this.roofs.some(r => this.x > r.x + 4 && this.x < r.x + 4 + r.w * 0.1)
+        if (!land) return
+        s.flight = Flight.Leaving
+        this.vx = runSpeed(m)
+        this.vy = 0
+        this.wantJump = 0
+        this.airJump = true         // one spare jump to steer the landing
+        this.play(Sound.Sleigh)
+        this.tell("BACK TO THE ROOFS!")
     }
 
     private moveSanta(dt: number, m: number) {

@@ -175,12 +175,35 @@ namespace Draw {
         const x = Math.round(run.x - cam) - 8
         const y = Math.round(run.y) - 15
         let frame = 0
-        if (!run.on) frame = 1
+        if (run.riding()) frame = 0
+        else if (!run.on) frame = 1
         else if (Math.abs(run.vx) > 6) frame = Math.floor(run.stride / 6) % 2 + 1
         const art = run.face > 0 ? Art.right[who][frame] : Art.left[who][frame]
         if (run.rush > 0) for (let i = 1; i < 4; i++)
             t.fillRect(x + 8 - run.face * (6 + i * 6), y + 1 + i * 3, 5, 1, i % 2 ? 5 : 1)
         t.drawTransparentImage(art, x, y)
+    }
+
+    // Drawn after Santa, so he sits inside it.
+    function sleigh(t: Image, run: Run, cam: number) {
+        const s = run.sleigh
+        if (!s) return
+        const x = Math.round(s.x - cam)
+        const y = Math.round(s.y)
+        const fast = s.flight != Flight.Waiting
+        t.drawLine(x + 11, y - 2, x + 44, y - 3, 5)
+        for (let i = 0; i < 2; i++) {
+            const bob = Math.round(Math.sin(run.time * (fast ? 9 : 3) + i * 1.5))
+            const frame = Math.floor(run.time * (fast ? 7 : 2) + i) % 2
+            t.drawTransparentImage(Art.REINDEER[frame], x + 15 + i * 17, y - 8 + bob)
+            // the one in front lights the way
+            if (i == 1) t.fillRect(x + 15 + 17 + 13, y - 4 + bob, 2, 2, 2)
+        }
+        t.drawTransparentImage(Art.SLEIGH, x - 12, y - 5)
+        if (fast) for (let i = 0; i < 5; i++) {
+            const u = (run.time * 2 + i / 5) % 1
+            t.setPixel(x - 13 - u * 26, y + Math.sin(i * 5 + run.time * 4) * 5, i % 2 ? 5 : 1)
+        }
     }
 
     function storm(t: Image, run: Run, cam: number) {
@@ -208,6 +231,7 @@ namespace Draw {
         }
         for (const g of run.gifts) t.drawTransparentImage(Art.GIFT, Math.round(g.x - cam) - 2, Math.round(g.y) - 4)
         santa(t, run, cam, who)
+        sleigh(t, run, cam)
         for (const p of specks) t.fillRect(p.x - cam, p.y, 2, 2, p.color)
         storm(t, run, cam)
         for (const f of flakes) {

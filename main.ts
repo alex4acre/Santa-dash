@@ -42,6 +42,7 @@ function playSound(s: Sound) {
     else if (s == Sound.Miss) blip(WaveShape.Sawtooth, 180, 80, 200)
     else if (s == Sound.Eat) blip(WaveShape.Triangle, 780, 1100, 80)
     else if (s == Sound.Rush) blip(WaveShape.Square, 300, 1400, 400)
+    else if (s == Sound.Sleigh) blip(WaveShape.Triangle, 1300, 2000, 350)
     else blip(WaveShape.Noise, 300, 100, 400)
 }
 

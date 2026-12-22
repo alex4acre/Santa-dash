@@ -19,6 +19,8 @@ down the chimneys.
   if you land on it.
 - **Cookies** and deliveries fill the bar, and **milk** fills it at once. A sugar
   rush makes you faster and lets you jump again in mid-air.
+- **The sleigh** sometimes waits above a roof. Land on it and it carries you over
+  the houses while you drop presents, then sets you down on a roof.
 - **Two players** share one controller. Each has three lives, and you pass it
   over after every one. The farthest single run wins.
 
