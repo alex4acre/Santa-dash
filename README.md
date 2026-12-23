@@ -1,15 +1,18 @@
 # Santa Dash
 
-An endless rooftop run for [MakeCode Arcade](https://arcade.makecode.com). The
-blizzard closes in behind you: keep moving, time your jumps, and drop presents
-down the chimneys.
+A rooftop game for [MakeCode Arcade](https://arcade.makecode.com). Run
+from the blizzard for as long as you can, or play the campaign and deliver
+presents to a whole town.
 
 | Button | Does |
 | --- | --- |
-| Left / right | Run (and pick 1 or 2 players on the title) |
+| Left / right | Run (and pick a game on the title, or a level) |
 | A | Jump, hold to go higher |
 | B | Drop a present |
 | Down | Sugar rush, when the cookie bar is full |
+| Up / down | Fly the sleigh, in the campaign |
+
+## Endless run: 1P and 2P
 
 - **Ice** is slippery, **deep snow** slows you down, and **cracked snow** falls
   away soon after you land on it.
@@ -22,14 +25,31 @@ down the chimneys.
 - **The sleigh** sometimes waits above a roof. Land on it and it carries you over
   the houses while you drop presents, then sets you down on a roof.
 - **Two players** share one controller. Each has three lives, and you pass it
-  over after every one. The farthest single run wins.
+  over after every one. The farthest single run wins. The blizzard keeps speeding
+  up until nobody can outrun it.
+
+## Campaign
+
+There is no blizzard, so you can go back and forth. Deliver enough presents and
+reach the flag to clear a level. Your progress is saved.
+
+- **Milk** is your health. Every hit or fall costs a glass, and bottles on the
+  roofs give back two.
+- **Grumps** throw candy canes that come back. Jump on their heads, or drop a
+  present on them. The big one needs three bumps.
+- **Tangled lights** hold you until you tap A four times.
+- **The sleigh** runs on carrots. Fly with the arrows, grab more carrots, and
+  dodge the geese: they knock carrots loose. Press A to hop off. It goes back to
+  its roof, so you can use it again.
 
 ## Editing
 
 In MakeCode Arcade choose Import, then Your GitHub Repo.
 
+- `levels.ts` has the campaign levels, written as letters you can change.
 - `run.ts` has the rules. The speeds, jump and gaps to tune are near the top and
   in `addRoof`.
+- `quest.ts` has the extra rules of the campaign.
 - `draw.ts` draws the screen, `art.ts` has the pictures, and the colors are the
   `palette` in `pxt.json`.
 - `main.ts` has the buttons, menus, lives and sounds.

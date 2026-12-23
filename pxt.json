@@ -8,6 +8,8 @@
     "files": [
         "art.ts",
         "run.ts",
+        "levels.ts",
+        "quest.ts",
         "draw.ts",
         "main.ts",
         "README.md"

@@ -191,18 +191,20 @@ namespace Draw {
         const x = Math.round(s.x - cam)
         const y = Math.round(s.y)
         const fast = s.flight != Flight.Waiting
-        t.drawLine(x + 11, y - 2, x + 44, y - 3, 5)
+        const f = run.riding() ? run.face : 1
+        t.drawLine(x + f * 11, y - 2, x + f * 44, y - 3, 5)
         for (let i = 0; i < 2; i++) {
             const bob = Math.round(Math.sin(run.time * (fast ? 9 : 3) + i * 1.5))
             const frame = Math.floor(run.time * (fast ? 7 : 2) + i) % 2
-            t.drawTransparentImage(Art.REINDEER[frame], x + 15 + i * 17, y - 8 + bob)
+            const far = 15 + i * 17
+            t.drawTransparentImage(f > 0 ? Art.REINDEER[frame] : Art.REINDEER_LEFT[frame], f > 0 ? x + far : x - far - 14, y - 8 + bob)
             // the one in front lights the way
-            if (i == 1) t.fillRect(x + 15 + 17 + 13, y - 4 + bob, 2, 2, 2)
+            if (i == 1) t.fillRect(f > 0 ? x + far + 13 : x - far - 15, y - 4 + bob, 2, 2, 2)
         }
-        t.drawTransparentImage(Art.SLEIGH, x - 12, y - 5)
+        t.drawTransparentImage(f > 0 ? Art.SLEIGH : Art.SLEIGH_LEFT, x - 12, y - 5)
         if (fast) for (let i = 0; i < 5; i++) {
             const u = (run.time * 2 + i / 5) % 1
-            t.setPixel(x - 13 - u * 26, y + Math.sin(i * 5 + run.time * 4) * 5, i % 2 ? 5 : 1)
+            t.setPixel(x - f * (13 + u * 26), y + Math.sin(i * 5 + run.time * 4) * 5, i % 2 ? 5 : 1)
         }
     }
 
@@ -220,31 +222,102 @@ namespace Draw {
 
     // who is 0 or 1. lives is 0 in a one-player game.
     export function scene(t: Image, run: Run, playing: boolean, who: number, lives: number) {
-        const cam = run.storm - 14
+        const cam = Math.round(run.camera())
         t.drawImage(sky, 0, 0)
         houses(t, cam, 0.14, 30, 84, 10, false)
         houses(t, cam, 0.32, 42, 97, 11, true)
         for (const r of run.roofs) house(t, run, r, cam)
         for (const c of run.treats) {
-            const p = c.milk ? Art.MILK : Art.COOKIE
+            const p = c.food == Food.Milk ? Art.MILK : c.food == Food.Carrot ? Art.CARROT : Art.COOKIE
             t.drawTransparentImage(p, Math.round(c.x - cam) - 3, Math.round(c.y + Math.sin(run.time * 4 + c.x)) - 3)
         }
         for (const g of run.gifts) t.drawTransparentImage(Art.GIFT, Math.round(g.x - cam) - 2, Math.round(g.y) - 4)
-        santa(t, run, cam, who)
+        const quest = run.quest ? run as Quest : null
+        if (quest) troubles(t, quest, cam)
+        // he blinks while nothing can hurt him
+        if (!quest || quest.safe <= 0 || Math.floor(run.time * 12) % 2) santa(t, run, cam, who)
+        if (quest) daze(t, quest, cam)
         sleigh(t, run, cam)
         for (const p of specks) t.fillRect(p.x - cam, p.y, 2, 2, p.color)
-        storm(t, run, cam)
+        if (!run.quest) storm(t, run, cam)
         for (const f of flakes) {
             const x = (f[0] - cam * 0.5 * f[2] - run.time * 15 * f[2]) % 160
             t.setPixel(x < 0 ? x + 160 : x, (f[1] + run.time * 18 * f[2]) % 120, 1)
         }
         if (!playing) return
-        hud(t, run, who, lives)
+        if (quest) questHud(t, quest)
+        else hud(t, run, who, lives)
         if (messageTime > 0) {
             const w = message.length * image.font5.charWidth + 6
             t.fillRect(80 - (w >> 1), 107, w, 10, 15)
             centered(t, message, 109, 1, image.font5)
         }
+    }
+
+    // Everything that is only in the campaign
+    function troubles(t: Image, q: Quest, cam: number) {
+        const gx = Math.round(q.goal - cam)
+        const gy = Math.round(q.roofs[q.roofs.length - 1].top(q.goal))
+        const open = q.delivered >= q.need() && !q.boss()
+        t.fillRect(gx, gy - 28, 2, 28, 1)
+        for (let i = 0; i < 14; i++)
+            t.fillRect(gx + 2 + i, gy - 28 + Math.round(Math.sin(q.time * 5 + i / 3)), 1, 9, open ? 7 : 10)
+
+        for (const l of q.tangles) {
+            const x = Math.round(l.x - cam)
+            const y = Math.round(l.y)
+            t.fillRect(x - 10, y - 8, 1, 8, 14)
+            t.fillRect(x + 10, y - 8, 1, 8, 14)
+            for (let i = -9; i < 10; i++) {
+                const h = 3 + Math.round(i * i / 20 + Math.sin(i * 2))
+                t.setPixel(x + i, y - h, 6)
+                if (i % 3 == 0) t.fillRect(x + i, y - h, 2, 2, [2, 5, 7, 9][(i + 9) / 3 % 4])
+            }
+        }
+        for (const g of q.grumps) {
+            if (g.hurt > 0 && Math.floor(q.time * 14) % 2) continue
+            const left = g.face < 0
+            const p = g.big ? (left ? Art.BIG_GRUMP : Art.BIG_GRUMP_RIGHT) : (left ? Art.GRUMP : Art.GRUMP_RIGHT)
+            const x = Math.round(g.x - cam)
+            // he lifts a cane just before he throws it
+            t.drawTransparentImage(p, x - (p.width >> 1), Math.round(g.y) - p.height)
+            if (g.throwing < 0.4) t.drawTransparentImage(Art.CANE, x + g.face * 6 - 2, Math.round(g.y) - g.height() - 5)
+        }
+        for (const c of q.canes) {
+            const p = Math.floor(c.age * 12) % 2 ? Art.CANE : Art.mirror(Art.CANE)
+            t.drawTransparentImage(p, Math.round(c.x - cam) - 2, Math.round(c.y) - 3)
+        }
+        for (const g of q.geese) {
+            const frame = Math.floor(g.age * 7) % 2
+            t.drawTransparentImage(g.vx < 0 ? Art.GOOSE[frame] : Art.GOOSE_RIGHT[frame], Math.round(g.x - cam) - 6, Math.round(g.y) - 3)
+        }
+    }
+
+    // Stars around his head
+    function daze(t: Image, q: Quest, cam: number) {
+        if (q.dazed <= 0) return
+        for (let i = 0; i < 3; i++) {
+            const a = q.time * 9 + i * 2.1
+            t.fillRect(q.x - cam + Math.cos(a) * 8, q.y - 17 + Math.sin(a) * 2, 2, 2, 5)
+        }
+    }
+
+    function questHud(t: Image, q: Quest) {
+        t.fillRect(0, 0, 160, 11, 15)
+        for (let i = 0; i < MILK; i++) {
+            // glasses of milk: full ones, then empty ones
+            t.fillRect(3 + i * 8, 2, 6, 7, i < q.milk ? 9 : 8)
+            t.fillRect(4 + i * 8, i < q.milk ? 3 : 2, 4, i < q.milk ? 5 : 6, i < q.milk ? 1 : 15)
+        }
+        const done = q.delivered >= q.need()
+        t.drawTransparentImage(Art.GIFT, 44, 3)
+        t.print(q.delivered + "/" + q.need(), 52, 2, done ? 7 : 1, image.font8)
+        if (q.riding()) {
+            t.drawTransparentImage(Art.CARROT, 98, 2)
+            t.drawRect(108, 2, 49, 7, 1)
+            const low = q.fuel < 3 && Math.floor(q.time * 6) % 2
+            t.fillRect(109, 3, Math.max(0, Math.round(47 * q.fuel / FUEL)), 5, low ? 2 : 14)
+        } else cookieBar(t, q)
     }
 
     function hud(t: Image, run: Run, who: number, lives: number) {
@@ -253,6 +326,10 @@ namespace Draw {
         for (let i = 0; i < lives; i++) t.fillRect(152 - i * 6, 13, 4, 4, who ? 7 : 2)
         t.drawTransparentImage(Art.GIFT, 58, 3)
         t.print("" + run.delivered, 66, 2, 1, image.font8)
+        cookieBar(t, run)
+    }
+
+    function cookieBar(t: Image, run: Run) {
         const rushing = run.rush > 0
         const full = rushing || run.cookies >= FULL
         const part = rushing ? run.rush / RUSH_TIME : run.cookies / FULL

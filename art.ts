@@ -97,6 +97,59 @@ namespace Art {
             . . e e . . e e . . . . . .
         `
     ]
+    export const CARROT = img`
+        . . . 7 7 . 7
+        . . . . 7 7 .
+        . . d e 7 7 7
+        . d e e e . .
+        . e e e . . .
+        e e e . . . .
+        e . . . . . .
+    `
+    export const CANE = img`
+        . 1 2 1 .
+        2 . . . 2
+        1 . . . 1
+        . . . . 2
+        . . . . 1
+        . . . . 2
+        . . . . 1
+    `
+    // A mean little fellow with a scarf, facing left
+    export const GRUMP = img`
+        . . . . 7 . 7 . . . .
+        . . . 7 7 7 7 7 . . .
+        . . 7 7 7 7 7 7 7 . .
+        . . f f 7 f f 7 7 . .
+        . . 5 f 7 5 f 7 7 . .
+        . 7 7 7 7 7 7 7 7 . .
+        . 7 f f f f 7 7 7 . .
+        . a a a a a a a a . .
+        . 7 7 7 7 7 7 a 7 7 .
+        7 7 6 7 7 7 7 a 7 7 .
+        . . 6 7 7 7 7 7 6 . .
+        . . 6 6 7 7 6 6 6 . .
+        . . 7 7 . . 7 7 . . .
+    `
+    // Facing left
+    export const GOOSE = [
+        img`
+            . . . . . . 1 1 . . . . .
+            . . . . . . 1 1 1 . . . .
+            . f f . . . . 1 1 . . . .
+            5 f 1 . . . 1 1 1 1 . . .
+            . . f f f 1 1 1 1 1 1 1 .
+            . . . . 1 1 1 1 1 1 . . .
+        `,
+        img`
+            . f f . . . . . . . . . .
+            5 f 1 . . . 1 1 1 1 . . .
+            . . f f f 1 1 1 1 1 1 1 .
+            . . . . 1 1 1 1 1 1 . . .
+            . . . . . . 9 9 1 . . . .
+            . . . . . . 9 9 . . . . .
+        `
+    ]
     export const CHIMNEY_TOP = img`
         . 1 1 . . . . . . 1 1 1 .
         1 1 1 1 4 4 4 4 1 1 1 1 1
@@ -120,4 +173,16 @@ namespace Art {
     // Player 1 wears red and player 2 wears green.
     export const right = [frames(false, false), frames(true, false)]
     export const left = [frames(false, true), frames(true, true)]
+
+    export function mirror(p: Image): Image {
+        const q = p.clone()
+        q.flipX()
+        return q
+    }
+    export const SLEIGH_LEFT = mirror(SLEIGH)
+    export const REINDEER_LEFT = REINDEER.map(mirror)
+    export const GOOSE_RIGHT = GOOSE.map(mirror)
+    export const GRUMP_RIGHT = mirror(GRUMP)
+    export const BIG_GRUMP = GRUMP.doubled()
+    export const BIG_GRUMP_RIGHT = GRUMP_RIGHT.doubled()
 }
