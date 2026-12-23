@@ -1,8 +1,8 @@
 # Santa Dash
 
 A rooftop game for [MakeCode Arcade](https://arcade.makecode.com). Run
-from the blizzard for as long as you can, or play the campaign and deliver
-presents to a whole town.
+from the blizzard for as long as you can, race a friend on the same roofs, or
+play the campaign and deliver presents to a whole town.
 
 | Button | Does |
 | --- | --- |
@@ -43,6 +43,19 @@ outside.
   over after every one. The farthest single run wins. The blizzard keeps speeding
   up until nobody can outrun it.
 
+## Duo: two Santas at once
+
+Choose **DUO** on the title. It needs two controllers, and both players press A
+to join.
+
+- You run on the same roofs, and the blizzard follows whoever is in front.
+- Each Santa has three lives. If you fall, get burned or get snowed in, a balloon
+  brings you back beside the other Santa. Tap **A** to flutter on the way down.
+- Land on the other Santa's head to bounce off and slow him down.
+- The last Santa standing wins. There is no sleigh and there are no bonus rooms.
+
+In every other game, either controller works.
+
 ## Campaign
 
 There is no blizzard, so you can go back and forth. Deliver enough presents and
@@ -66,6 +79,7 @@ In MakeCode Arcade choose Import, then Your GitHub Repo.
   in `addRoof`.
 - `house.ts` has the bonus rooms, written as letters, and the dog. `parlor.ts`
   draws them.
+- `duo.ts` has the rules for two Santas at once.
 - `quest.ts` has the extra rules of the campaign.
 - `draw.ts` draws the screen, `art.ts` has the pictures, and the colors are the
   `palette` in `pxt.json`.

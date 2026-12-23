@@ -108,11 +108,12 @@ class Run {
     protected nextSleigh = 120    // metres
     protected nextHouse = 30      // metres
     protected hadIce = false
-    protected told: string[] = []
+    told: string[] = []
 
     // twoPlayer makes the blizzard keep gaining until nobody can outrun it.
     // quest is the campaign (see quest.ts): no blizzard, and Santa can go back.
-    constructor(public twoPlayer = false, public quest = false) {
+    // duo is two Santas at once (see duo.ts): no sleigh and no bonus rooms.
+    constructor(public twoPlayer = false, public quest = false, public duo = false) {
         while (!quest && this.roofs.length < 5) this.addRoof()
     }
 
@@ -181,7 +182,7 @@ class Run {
         const r = new Roof(last.end() + gap, w, y0, y1, snow)
         r.color = [6, 4, 11, 14][Math.randomRange(0, 3)]
 
-        if (m > this.nextSleigh && !this.sleigh) {
+        if (m > this.nextSleigh && !this.sleigh && !this.duo) {
             // An empty, flat roof, so there is time to line up the jump.
             this.nextSleigh = m + between(280, 420)
             r.snow = Snow.Packed
@@ -212,7 +213,7 @@ class Run {
         const x = r.x + r.w * part
         const c = new Chimney(x, r.top(x) - between(9, 12), m > 200 && Math.random() < 0.45, between(0, 2))
         r.chimneys.push(c)
-        if (m < this.nextHouse) return
+        if (m < this.nextHouse || this.duo) return
         this.nextHouse = m + between(90, 170)
         c.fiery = false
         c.inside = Math.random() < 0.5 ? Indoors.Dog : Indoors.Cozy

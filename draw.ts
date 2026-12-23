@@ -241,7 +241,8 @@ namespace Draw {
             t.fillRect(0, 120 - h, 160, h, 15)
         }
         if (!playing) return
-        if (run.quest) questHud(t, run as Quest)
+        if (run.duo) duoHud(t, run as Duo)
+        else if (run.quest) questHud(t, run as Quest)
         else hud(t, run, who, lives)
         powers(t, run)
         if (messageTime > 0) {
@@ -275,11 +276,14 @@ namespace Draw {
             const p = c.food == Food.Milk ? Art.MILK : c.food == Food.Carrot ? Art.CARROT : Art.COOKIE
             t.drawTransparentImage(p, Math.round(c.x - cam) - 3, Math.round(c.y + Math.sin(run.time * 4 + c.x)) - 3)
         }
+        const duo = run.duo ? run as Duo : null
+        if (duo) for (const g of duo.second.gifts) t.drawTransparentImage(Art.GIFT, Math.round(g.x - cam) - 2, Math.round(g.y) - 4)
         for (const g of run.gifts) t.drawTransparentImage(Art.GIFT, Math.round(g.x - cam) - 2, Math.round(g.y) - 4)
         const quest = run.quest ? run as Quest : null
         if (quest) troubles(t, quest, cam)
         // he blinks while nothing can hurt him
-        if (!quest || quest.safe <= 0 || Math.floor(run.time * 12) % 2) santa(t, run, cam, who)
+        if (duo) racers(t, duo, cam)
+        else if (!quest || quest.safe <= 0 || Math.floor(run.time * 12) % 2) santa(t, run, cam, who)
         if (quest) daze(t, quest, cam)
         sleigh(t, run, cam)
     }
@@ -337,6 +341,43 @@ namespace Draw {
         for (let i = 0; i < 3; i++) {
             const a = q.time * 9 + i * 2.1
             t.fillRect(q.x - cam + Math.cos(a) * 8, q.y - 17 + Math.sin(a) * 2, 2, 2, 5)
+        }
+    }
+
+    function racers(t: Image, d: Duo, cam: number) {
+        const both = d.santas()
+        for (let i = 1; i >= 0; i--) {
+            const s = both[i]
+            if (s.away > 0) continue
+            const x = Math.round(s.x - cam)
+            const y = Math.round(s.y)
+            if (s.floating) {
+                // a big balloon brings him back
+                t.drawLine(x, y - 15, x, y - 20, 1)
+                t.fillCircle(x, y - 26, 6, i ? 7 : 2)
+                t.fillRect(x - 3, y - 29, 2, 2, 1)
+            }
+            santa(t, s, cam, i)
+        }
+    }
+
+    function duoHud(t: Image, d: Duo) {
+        t.fillRect(0, 0, 160, 11, 15)
+        centered(t, d.metres() + "M", 3, 1, image.font5)
+        const both = d.santas()
+        for (let i = 0; i < 2; i++) {
+            const s = both[i]
+            const x = i ? 97 : 2
+            const color = i ? 7 : 2
+            for (let k = 0; k < DUO_LIVES; k++) t.fillRect(x + k * 6, 3, 5, 5, k < s.lives ? color : 12)
+            t.drawTransparentImage(Art.GIFT, x + 21, 3)
+            t.print("" + s.delivered, x + 28, 3, 1, image.font5)
+            // cookies, right below
+            const rushing = s.rush > 0
+            const part = rushing ? s.rush / RUSH_TIME : s.cookies / FULL
+            const flash = part >= 1 && Math.floor(d.time * 6) % 2
+            t.fillRect(x, 9, 42, 1, 12)
+            t.fillRect(x, 9, Math.round(42 * Math.min(1, part)), 1, flash ? 1 : 13)
         }
     }
 
