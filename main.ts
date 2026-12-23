@@ -3,7 +3,7 @@
 //   left / right  run          A     jump, hold to go higher
 //   B             drop         down  sugar rush, when the cookie bar is full
 //   up / down     fly the sleigh in the campaign, where A hops off
-//   hold down     on a chimney with a star: go inside. In there, down is for
+//   hold down     on a secret chimney: go inside. In there, down is for
 //                 tiptoeing and up climbs out of the fireplace
 //
 // run.ts has the rules and the numbers to tune, quest.ts the extra rules of the

@@ -273,13 +273,6 @@ namespace Art {
     export const SLEIGH_LEFT = mirror(SLEIGH)
     export const REINDEER_LEFT = REINDEER.map(mirror)
     export const GOOSE_RIGHT = GOOSE.map(mirror)
-    // with a dark edge, so it shows up in front of the moon
-    export const BRIGHT_STAR = image.create(9, 9)
-    const shadow = STAR.clone()
-    shadow.replace(5, 15)
-    shadow.replace(1, 15)
-    for (let i = 0; i < 9; i++) BRIGHT_STAR.drawTransparentImage(shadow, i % 3, Math.idiv(i, 3))
-    BRIGHT_STAR.drawTransparentImage(STAR, 1, 1)
     export const DOG_RIGHT = DOG.map(mirror)
     export const GRUMP_RIGHT = mirror(GRUMP)
     export const BIG_GRUMP = GRUMP.doubled()

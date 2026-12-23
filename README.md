@@ -11,12 +11,12 @@ presents to a whole town.
 | B | Drop a present |
 | Down | Sugar rush, when the cookie bar is full |
 | Up / down | Fly the sleigh, in the campaign |
-| Hold down on a star chimney | Go inside the house |
+| Hold down on a chimney | Go inside, if it is a secret one |
 
 ## Bonus rooms
 
-Some chimneys have a star over them. Stand on one, hold down, and Santa drops
-into a living room decorated for Christmas. The blizzard and the grumps wait
+Some chimneys are secret ways in, and nothing shows which. Stand on one, hold
+down, and Santa drops into a living room decorated for Christmas. The blizzard and the grumps wait
 outside.
 
 - Eat the **cookies and milk**. Jump on the furniture to reach the high ones.

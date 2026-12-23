@@ -1,5 +1,5 @@
-// Bonus rooms. Santa holds down on a chimney with a star over it and drops into
-// somebody's house. He leaves by the fireplace, and takes the present from under
+// Bonus rooms. Santa holds down on the right chimney and drops into somebody's
+// house. Nothing shows which chimneys they are. He leaves by the fireplace, and takes the present from under
 // the tree with him. Some houses have a dog, who wakes up if Santa is noisy.
 //
 // Each piece of text in ROOMS is one room between the fireplace and the tree.

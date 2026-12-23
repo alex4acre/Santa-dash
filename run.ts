@@ -219,7 +219,7 @@ class Run {
     }
 
     // ------------------------------------------------------------ bonus rooms
-    // A chimney with a star, if one is this close under his boots
+    // A chimney with a house to visit, if one is this close under his boots
     protected houseBelow(wide: number, deep: number): Chimney {
         if (this.riding()) return null
         for (const r of this.roofs) for (const c of r.chimneys) {
@@ -476,7 +476,6 @@ class Run {
             for (const c of r.chimneys) {
                 const top = c.y + r.sink
                 if (c.fiery && c.x > this.x && c.x < this.x + 80) this.once("FIRE! DO NOT LAND ON IT")
-                if (c.inside != Indoors.No && Math.abs(c.x - this.x) < 80) this.once("STAR CHIMNEY! HOLD DOWN")
                 if (Math.abs(this.x - c.x) >= 9 || this.y > r.top(c.x) + 8) continue
                 if (oldY <= top + 3) {
                     if (this.vy >= 0 && this.y >= top && top < floorY) { floor = r; floorY = top; hot = this.burning(c) }

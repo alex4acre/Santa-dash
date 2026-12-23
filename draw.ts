@@ -171,17 +171,6 @@ namespace Draw {
         }
     }
 
-    // The star over a chimney he can go down, and an arrow when he is close
-    function star(t: Image, run: Run, r: Roof, c: Chimney, cam: number) {
-        if (c.inside == Indoors.No) return
-        const x = Math.round(c.x - cam)
-        const y = Math.round(c.y + r.sink + Math.sin(run.time * 4) * 2) - 34
-        t.drawTransparentImage(Art.BRIGHT_STAR, x - 4, y - 1)
-        const a = Math.floor(run.time * 5) % 4
-        t.setPixel(x + [-6, 6, 5, -5][a], y + [0, 1, 7, 6][a], 1)
-        if (Math.abs(c.x - run.x) < 45) arrow(t, x, y + 9, 1)
-    }
-
     // way is 1 for down and -1 for up
     export function arrow(t: Image, x: number, y: number, way: number) {
         for (let i = 0; i < 4; i++) t.fillRect(x - 3 + i, way > 0 ? y + i : y - i, 7 - i * 2, 1, 5)
@@ -282,7 +271,6 @@ namespace Draw {
         houses(t, cam, 0.14, 30, 84, 10, false)
         houses(t, cam, 0.32, 42, 97, 11, true)
         for (const r of run.roofs) house(t, run, r, cam)
-        for (const r of run.roofs) for (const c of r.chimneys) star(t, run, r, c, cam)
         for (const c of run.treats) {
             const p = c.food == Food.Milk ? Art.MILK : c.food == Food.Carrot ? Art.CARROT : Art.COOKIE
             t.drawTransparentImage(p, Math.round(c.x - cam) - 3, Math.round(c.y + Math.sin(run.time * 4 + c.x)) - 3)
