@@ -45,7 +45,6 @@ class Quest extends Run {
     dazed = 0
     safe = 0
     fuel = 0
-    climb = 0                   // up and down buttons, set from outside
     won = false
     grumps: Grump[] = []
     canes: Cane[] = []
@@ -72,7 +71,7 @@ class Quest extends Run {
         this.y = this.roofs[0].top(14)
     }
 
-    camera() { return this.view }
+    camera() { return this.house ? this.house.view : this.view }
     topSpeed(m: number) { return QUEST_SPEED }
     need() { return this.level.need }
     boss() { return this.grumps.some(g => g.big) }
@@ -103,8 +102,11 @@ class Quest extends Run {
 
     private place(c: string, r: Roof, x: number) {
         const y = r.top(x)
-        if (c == "c" || c == "f") {
-            r.chimneys.push(new Chimney(x, y - 10, c == "f", (x * 0.013) % 2))
+        if (c == "c" || c == "f" || c == "h" || c == "p") {
+            const made = new Chimney(x, y - 10, c == "f", (x * 0.013) % 2)
+            if (c == "h") made.inside = Indoors.Cozy
+            else if (c == "p") made.inside = Indoors.Dog
+            r.chimneys.push(made)
             this.chimneyCount++
         }
         else if (c == "d") r.drifts.push(x)
@@ -140,6 +142,8 @@ class Quest extends Run {
     step(dt: number) {
         if (this.ending) return
         this.time += dt
+        if (this.dazed > 0) this.climb = 0      // too dizzy for a chimney
+        if (this.indoors(dt)) return
         this.wait -= dt
         this.ledge -= dt
         this.wantJump -= dt
@@ -178,6 +182,7 @@ class Quest extends Run {
     protected hurt(fromX: number) {
         if (this.safe > 0 || this.ending) return
         this.safe = SAFE
+        if (this.ringBell()) return
         this.milk--
         this.play(Sound.Hurt)
         for (let i = 0; i < 6; i++) this.dust(this.x, this.y - 8, 1)
@@ -196,6 +201,11 @@ class Quest extends Run {
     protected burn() {
         this.hurt(this.x + this.face)
         this.vy = -130          // hop off, ouch
+    }
+
+    leaveHouse(caught: boolean) {
+        super.leaveHouse(caught)
+        this.safe = 1
     }
 
     // He fell between the houses: back to the last roof, one glass poorer.
@@ -370,7 +380,7 @@ class Quest extends Run {
     }
 
     // ------------------------------------------------------------ treats and the flag
-    protected gobble(food: Food) {
+    gobble(food: Food) {
         if (food == Food.Cookie) this.eat(1)
         else if (food == Food.Milk) this.milk = Math.min(MILK, this.milk + 2)
         else this.fuel = Math.min(FUEL, this.fuel + 4)

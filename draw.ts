@@ -171,6 +171,22 @@ namespace Draw {
         }
     }
 
+    // The star over a chimney he can go down, and an arrow when he is close
+    function star(t: Image, run: Run, r: Roof, c: Chimney, cam: number) {
+        if (c.inside == Indoors.No) return
+        const x = Math.round(c.x - cam)
+        const y = Math.round(c.y + r.sink + Math.sin(run.time * 4) * 2) - 34
+        t.drawTransparentImage(Art.BRIGHT_STAR, x - 4, y - 1)
+        const a = Math.floor(run.time * 5) % 4
+        t.setPixel(x + [-6, 6, 5, -5][a], y + [0, 1, 7, 6][a], 1)
+        if (Math.abs(c.x - run.x) < 45) arrow(t, x, y + 9, 1)
+    }
+
+    // way is 1 for down and -1 for up
+    export function arrow(t: Image, x: number, y: number, way: number) {
+        for (let i = 0; i < 4; i++) t.fillRect(x - 3 + i, way > 0 ? y + i : y - i, 7 - i * 2, 1, 5)
+    }
+
     function santa(t: Image, run: Run, cam: number, who: number) {
         const x = Math.round(run.x - cam) - 8
         const y = Math.round(run.y) - 15
@@ -179,7 +195,7 @@ namespace Draw {
         else if (!run.on) frame = 1
         else if (Math.abs(run.vx) > 6) frame = Math.floor(run.stride / 6) % 2 + 1
         const art = run.face > 0 ? Art.right[who][frame] : Art.left[who][frame]
-        if (run.rush > 0) for (let i = 1; i < 4; i++)
+        if (run.rush > 0 && !run.house) for (let i = 1; i < 4; i++)
             t.fillRect(x + 8 - run.face * (6 + i * 6), y + 1 + i * 3, 5, 1, i % 2 ? 5 : 1)
         t.drawTransparentImage(art, x, y)
     }
@@ -223,10 +239,50 @@ namespace Draw {
     // who is 0 or 1. lives is 0 in a one-player game.
     export function scene(t: Image, run: Run, playing: boolean, who: number, lives: number) {
         const cam = Math.round(run.camera())
+        if (run.house) {
+            Parlor.draw(t, run.house, cam)
+            santa(t, run, cam, who)
+            Parlor.drawFront(t, run.house, cam)
+        } else outside(t, run, cam, who)
+        for (const p of specks) t.fillRect(p.x - cam, p.y, 2, 2, p.color)
+        if (!run.house) weather(t, run, cam)
+        if (run.wipe > 0) {
+            const h = Math.round(62 * run.wipe / WIPE)
+            t.fillRect(0, 0, 160, h, 15)
+            t.fillRect(0, 120 - h, 160, h, 15)
+        }
+        if (!playing) return
+        if (run.quest) questHud(t, run as Quest)
+        else hud(t, run, who, lives)
+        powers(t, run)
+        if (messageTime > 0) {
+            const w = message.length * image.font5.charWidth + 6
+            t.fillRect(80 - (w >> 1), 107, w, 10, 15)
+            centered(t, message, 109, 1, image.font5)
+        }
+    }
+
+    // What he found under the trees
+    function powers(t: Image, run: Run) {
+        let x = 70
+        if (run.bell) {
+            t.fillRect(x, 13, 11, 11, 15)
+            t.drawTransparentImage(Art.BELL, x + 2, 15)
+            x += 13
+        }
+        // the boots blink when they are nearly worn out
+        if (run.boots > 0) {
+            t.fillRect(x, 13, 11, 11, 15)
+            if (run.boots > 4 || Math.floor(run.time * 6) % 2) t.drawTransparentImage(Art.BOOTS, x + 2, 15)
+        }
+    }
+
+    function outside(t: Image, run: Run, cam: number, who: number) {
         t.drawImage(sky, 0, 0)
         houses(t, cam, 0.14, 30, 84, 10, false)
         houses(t, cam, 0.32, 42, 97, 11, true)
         for (const r of run.roofs) house(t, run, r, cam)
+        for (const r of run.roofs) for (const c of r.chimneys) star(t, run, r, c, cam)
         for (const c of run.treats) {
             const p = c.food == Food.Milk ? Art.MILK : c.food == Food.Carrot ? Art.CARROT : Art.COOKIE
             t.drawTransparentImage(p, Math.round(c.x - cam) - 3, Math.round(c.y + Math.sin(run.time * 4 + c.x)) - 3)
@@ -238,19 +294,13 @@ namespace Draw {
         if (!quest || quest.safe <= 0 || Math.floor(run.time * 12) % 2) santa(t, run, cam, who)
         if (quest) daze(t, quest, cam)
         sleigh(t, run, cam)
-        for (const p of specks) t.fillRect(p.x - cam, p.y, 2, 2, p.color)
+    }
+
+    function weather(t: Image, run: Run, cam: number) {
         if (!run.quest) storm(t, run, cam)
         for (const f of flakes) {
             const x = (f[0] - cam * 0.5 * f[2] - run.time * 15 * f[2]) % 160
             t.setPixel(x < 0 ? x + 160 : x, (f[1] + run.time * 18 * f[2]) % 120, 1)
-        }
-        if (!playing) return
-        if (quest) questHud(t, quest)
-        else hud(t, run, who, lives)
-        if (messageTime > 0) {
-            const w = message.length * image.font5.charWidth + 6
-            t.fillRect(80 - (w >> 1), 107, w, 10, 15)
-            centered(t, message, 109, 1, image.font5)
         }
     }
 

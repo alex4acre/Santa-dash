@@ -3,9 +3,11 @@
 //   left / right  run          A     jump, hold to go higher
 //   B             drop         down  sugar rush, when the cookie bar is full
 //   up / down     fly the sleigh in the campaign, where A hops off
+//   hold down     on a chimney with a star: go inside. In there, down is for
+//                 tiptoeing and up climbs out of the fireplace
 //
 // run.ts has the rules and the numbers to tune, quest.ts the extra rules of the
-// campaign, levels.ts its levels and draw.ts the pictures.
+// campaign, levels.ts its levels, house.ts the bonus rooms and draw.ts the pictures.
 
 // With two players, each has LIVES lives and the controller is passed over after
 // every one. The farthest single run wins.
@@ -50,6 +52,13 @@ function playSound(s: Sound) {
     else if (s == Sound.Rush) blip(WaveShape.Square, 300, 1400, 400)
     else if (s == Sound.Sleigh) blip(WaveShape.Triangle, 1300, 2000, 350)
     else if (s == Sound.Hurt) blip(WaveShape.Sawtooth, 400, 90, 300)
+    else if (s == Sound.Woof) {
+        blip(WaveShape.Sawtooth, 420, 130, 140)
+        control.runInParallel(() => {
+            pause(190)
+            blip(WaveShape.Sawtooth, 460, 120, 160)
+        })
+    } else if (s == Sound.Magic) blip(WaveShape.Sine, 900, 2400, 500)
     else if (s == Sound.Stomp) blip(WaveShape.Square, 200, 500, 120)
     else blip(WaveShape.Noise, 300, 100, 400)
 }
@@ -128,7 +137,7 @@ controller.A.onEvent(ControllerButtonEvent.Pressed, () => {
 })
 controller.A.onEvent(ControllerButtonEvent.Released, () => { run.holdJump = false })
 controller.B.onEvent(ControllerButtonEvent.Pressed, () => { if (at == Screen.Playing) run.drop() })
-controller.down.onEvent(ControllerButtonEvent.Pressed, () => { if (at == Screen.Playing) run.startRush() })
+controller.down.onEvent(ControllerButtonEvent.Pressed, () => { if (at == Screen.Playing) run.pressDown() })
 controller.left.onEvent(ControllerButtonEvent.Pressed, () => choose(-1))
 controller.right.onEvent(ControllerButtonEvent.Pressed, () => choose(1))
 
@@ -152,7 +161,7 @@ game.onUpdate(() => {
         return
     }
     run.dir = (controller.right.isPressed() ? 1 : 0) - (controller.left.isPressed() ? 1 : 0)
-    if (run.quest) (run as Quest).climb = (controller.down.isPressed() ? 1 : 0) - (controller.up.isPressed() ? 1 : 0)
+    run.climb = (controller.down.isPressed() ? 1 : 0) - (controller.up.isPressed() ? 1 : 0)
     // small steps, so a slow frame cannot carry Santa through a roof
     for (let i = 0; i < 3; i++) run.step(dt / 3)
     if (run.ending) endLife()

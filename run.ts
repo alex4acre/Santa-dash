@@ -15,7 +15,8 @@ const RIDE_HOUSES = 4           // houses full of chimneys on each sleigh ride
 const RIDE_HEIGHT = 36          // y of Santa's boots up there, above every flame
 
 enum Snow { Packed, Ice, Loose }
-enum Sound { Jump, Drop, Deliver, Miss, Eat, Rush, Rumble, Sleigh, Hurt, Stomp }
+enum Sound { Jump, Drop, Deliver, Miss, Eat, Rush, Rumble, Sleigh, Hurt, Stomp, Woof, Magic }
+enum Indoors { No, Cozy, Dog }  // what is down a chimney (see house.ts)
 
 // How far between easy (0) and hard (1) the game is at a distance in metres.
 function ramp(m: number) { return 1 - Math.exp(-Math.max(0, m) / 700) }
@@ -28,6 +29,7 @@ function clamp(v: number, a: number, b: number) { return Math.max(a, Math.min(b,
 
 class Chimney {
     delivered = false
+    inside = Indoors.No
     constructor(public x: number, public y: number, public fiery: boolean, public phase: number) { }
 }
 
@@ -58,6 +60,7 @@ class Sleigh {
 }
 
 const DRIFT_WIDTH = 26
+const WIPE = 0.4                // seconds for the screen to open
 
 class Run {
     // Santa: x is his middle, y is the bottom of his boots
@@ -72,6 +75,7 @@ class Run {
     // buttons, set from outside
     dir = 0
     holdJump = false
+    climb = 0                   // 1 while down is held, -1 for up
 
     storm = -48
     time = 0
@@ -84,6 +88,10 @@ class Run {
     treats: Treat[] = []
     gifts: Gift[] = []
     sleigh: Sleigh = null
+    house: House = null         // the room he is in, if he is in one
+    wipe = 0                    // the screen opens up when he goes in or out
+    bell = false                // saves him once
+    boots = 0                   // seconds of spring boots left
 
     say: (message: string) => void = null
     sound: (s: Sound) => void = null
@@ -91,13 +99,14 @@ class Run {
 
     protected trapped = false     // a chimney is blocking his way right now
     protected moving = false      // the blizzard waits for the first step
-    protected wantJump = 0        // A was pressed this recently
+    wantJump = 0                // A was pressed this recently
     protected ledge = 0           // was on a roof this recently
     protected airJump = false
     protected rising = false
     protected wait = 0
     protected lastMilk = 0
     protected nextSleigh = 120    // metres
+    protected nextHouse = 30      // metres
     protected hadIce = false
     protected told: string[] = []
 
@@ -108,7 +117,7 @@ class Run {
     }
 
     // The x of the left edge of the screen
-    camera() { return this.storm - 14 }
+    camera() { return this.house ? this.house.view : this.storm - 14 }
     topSpeed(m: number) { return runSpeed(m) }
     stormPace(m: number) {
         if (!this.twoPlayer) return stormSpeed(m)
@@ -123,11 +132,15 @@ class Run {
     jump() { this.holdJump = true; this.wantJump = 0.12 }
 
     drop() {
+        if (this.house) return
         if (this.wait > 0) return
         this.wait = this.riding() ? 0.2 : 0.28
         this.gifts.push(new Gift(this.x, this.y - 6, this.vx * 0.35))
         this.play(Sound.Drop)
     }
+
+    // Down goes into a house if there is one to go into. Otherwise it's a rush.
+    pressDown() { if (!this.house && !this.houseBelow(26, 40)) this.startRush() }
 
     startRush() {
         if (this.cookies < FULL || this.rush > 0 || this.riding()) return
@@ -197,13 +210,92 @@ class Run {
 
     protected addChimney(r: Roof, part: number, m: number) {
         const x = r.x + r.w * part
-        r.chimneys.push(new Chimney(x, r.top(x) - between(9, 12), m > 200 && Math.random() < 0.45, between(0, 2)))
+        const c = new Chimney(x, r.top(x) - between(9, 12), m > 200 && Math.random() < 0.45, between(0, 2))
+        r.chimneys.push(c)
+        if (m < this.nextHouse) return
+        this.nextHouse = m + between(90, 170)
+        c.fiery = false
+        c.inside = Math.random() < 0.5 ? Indoors.Dog : Indoors.Cozy
+    }
+
+    // ------------------------------------------------------------ bonus rooms
+    // A chimney with a star, if one is this close under his boots
+    protected houseBelow(wide: number, deep: number): Chimney {
+        if (this.riding()) return null
+        for (const r of this.roofs) for (const c of r.chimneys) {
+            const top = c.y + r.sink
+            if (c.inside != Indoors.No && Math.abs(this.x - c.x) < wide && this.y <= top + 1 && this.y > top - deep) return c
+        }
+        return null
+    }
+
+    // Returns true while he is in a house, and the world outside waits.
+    protected indoors(dt: number): boolean {
+        this.wipe -= dt
+        if (this.house) {
+            this.wantJump -= dt
+            this.house.step(dt)
+            return true
+        }
+        this.boots = Math.max(0, this.boots - dt)
+        const door = this.climb > 0 && this.on ? this.houseBelow(9, 3) : null
+        if (!door) return false
+        const rooms = ROOMS.filter(r => (r.things.indexOf("d") >= 0) == (door.inside == Indoors.Dog))
+        const power = this.bell || Math.random() < 0.5 ? Power.Boots : Power.Bell
+        this.house = new House(this, door, this.on, rooms[Math.randomRange(0, rooms.length - 1)], power)
+        door.inside = Indoors.No
+        this.wantJump = 0
+        this.wipe = WIPE
+        this.play(Sound.Drop)
+        return true
+    }
+
+    // Up the chimney again, with the present unless the dog got him.
+    leaveHouse(caught: boolean) {
+        const h = this.house
+        this.house = null
+        this.wipe = WIPE
+        this.x = h.door.x
+        this.y = h.door.y + h.roof.sink - 2
+        this.vx = 0
+        this.vy = -150
+        this.on = null
+        this.ledge = 0
+        this.wantJump = 0
+        this.rising = false
+        this.airJump = true
+        this.trapped = false
+        if (!this.quest) this.storm = Math.min(this.storm, this.x - 55)     // a fair start
+        for (let i = 0; i < 8; i++) this.dust(this.x, this.y, i % 2 ? 12 : 1)
+        if (caught) this.tell(h.present ? "THE DOG CHASED YOU OUT!" : "THE DOG KEPT THE PRESENT!")
+        else if (h.present) this.play(Sound.Jump)
+        else {
+            this.play(Sound.Magic)
+            if (h.power == Power.Bell) {
+                this.bell = true
+                this.tell("MAGIC BELL! SAVES YOU ONCE")
+            } else {
+                this.boots = BOOT_TIME
+                this.tell("SPRING BOOTS! JUMP TWICE")
+            }
+        }
+    }
+
+    // The bell rings instead of something bad happening.
+    protected ringBell(): boolean {
+        if (!this.bell) return false
+        this.bell = false
+        this.play(Sound.Magic)
+        for (let i = 0; i < 14; i++) this.dust(this.x, Math.min(this.y, 112) - 8, i % 2 ? 5 : 1)
+        this.tell("THE BELL SAVED YOU!")
+        return true
     }
 
     // ------------------------------------------------------------ one tick
     step(dt: number) {
         if (this.ending) return
         this.time += dt
+        if (this.indoors(dt)) return
         this.wait -= dt
         this.ledge -= dt
         this.wantJump -= dt
@@ -226,8 +318,26 @@ class Run {
         while (this.roofs[this.roofs.length - 1].x < this.storm + 340) this.addRoof()
 
         if (this.ending) return
-        if (this.y > 140) this.ending = "YOU FELL!"
-        else if (this.trapped && this.storm > this.x + 1) this.ending = "SNOWED IN!"
+        if (this.y > 140) {
+            if (this.ringBell()) this.fling(-330)
+            else this.ending = "YOU FELL!"
+        } else if (this.trapped && this.storm > this.x + 1) {
+            if (this.ringBell()) this.fling(-200)
+            else this.ending = "SNOWED IN!"
+        }
+    }
+
+    // Throws him up in the air, with a jump to spare and the blizzard behind him.
+    private fling(speed: number) {
+        this.vy = speed
+        this.y = Math.min(this.y, 139)
+        this.vx = this.topSpeed(this.x / METRE)
+        this.on = null
+        this.ledge = 0
+        this.rising = false
+        this.airJump = true
+        this.trapped = false
+        this.storm = Math.min(this.storm, this.x - 50)
     }
 
     riding() { return this.sleigh != null && this.sleigh.flight == Flight.Riding }
@@ -301,17 +411,18 @@ class Run {
 
     protected moveSanta(dt: number, m: number) {
         const rushing = this.rush > 0
+        const sure = this.boots > 0         // boots grip anything
         const on = this.on
         let max = this.topSpeed(m) * (rushing ? 1.4 : 1)
         let push = 425
         let grip = 475
         if (!on) { push = 275; grip = 62 }
-        else if (on.snow == Snow.Ice && !rushing) {
+        else if (on.snow == Snow.Ice && !rushing && !sure) {
             push = 130
             grip = 22
             this.once("ICE! HARD TO STOP")
         }
-        if (on && !rushing) for (const d of on.drifts) if (Math.abs(this.x - d) < DRIFT_WIDTH / 2) {
+        if (on && !rushing && !sure) for (const d of on.drifts) if (Math.abs(this.x - d) < DRIFT_WIDTH / 2) {
             max *= 0.42
             grip = 650
             this.once("DEEP SNOW! JUMP IT")
@@ -321,7 +432,7 @@ class Run {
         if (this.dir) this.face = this.dir
         if (this.dir && this.vx * this.dir < max) this.vx += this.dir * push * dt
         else this.vx -= Math.sign(this.vx) * Math.min(this.dir ? speed - max : speed, grip * dt)
-        if (on && on.snow == Snow.Ice) this.vx += (on.y1 - on.y0) / on.w * 225 * dt
+        if (on && on.snow == Snow.Ice && !sure) this.vx += (on.y1 - on.y0) / on.w * 225 * dt
 
         if (this.wantJump > 0 && (this.ledge > 0 || this.airJump)) {
             if (this.ledge <= 0) this.airJump = false
@@ -365,6 +476,7 @@ class Run {
             for (const c of r.chimneys) {
                 const top = c.y + r.sink
                 if (c.fiery && c.x > this.x && c.x < this.x + 80) this.once("FIRE! DO NOT LAND ON IT")
+                if (c.inside != Indoors.No && Math.abs(c.x - this.x) < 80) this.once("STAR CHIMNEY! HOLD DOWN")
                 if (Math.abs(this.x - c.x) >= 9 || this.y > r.top(c.x) + 8) continue
                 if (oldY <= top + 3) {
                     if (this.vy >= 0 && this.y >= top && top < floorY) { floor = r; floorY = top; hot = this.burning(c) }
@@ -391,7 +503,7 @@ class Run {
                 this.burn()
             }
             this.ledge = 0.1
-            this.airJump = rushing
+            this.airJump = rushing || sure
             this.rising = false
             if (floor.snow == Snow.Loose && floor.timer < 0) {
                 floor.timer = floor.w / runSpeed(m) * 0.95 + 0.45
@@ -403,7 +515,10 @@ class Run {
         this.stride += Math.abs(this.vx) * dt
     }
 
-    protected burn() { this.ending = "BURNED!" }
+    protected burn() {
+        if (this.ringBell()) this.vy = -JUMP
+        else this.ending = "BURNED!"
+    }
 
     protected moveRoofs(dt: number) {
         for (const r of this.roofs) {
@@ -458,7 +573,7 @@ class Run {
         return t.x > this.storm - 20
     }
 
-    protected gobble(food: Food) { this.eat(food == Food.Milk ? FULL : 1) }
+    gobble(food: Food) { this.eat(food == Food.Milk ? FULL : 1) }
 
     protected eat(n: number) {
         if (this.rush > 0) return
@@ -467,12 +582,12 @@ class Run {
         if (before < FULL && this.cookies == FULL) this.tell("RUSH READY! PRESS DOWN")
     }
 
-    protected once(message: string) {
+    once(message: string) {
         if (this.told.indexOf(message) >= 0) return
         this.told.push(message)
         this.tell(message)
     }
-    protected tell(message: string) { if (this.say) this.say(message) }
-    protected play(s: Sound) { if (this.sound) this.sound(s) }
-    protected dust(x: number, y: number, color: number) { if (this.puff) this.puff(x, y, color) }
+    tell(message: string) { if (this.say) this.say(message) }
+    play(s: Sound) { if (this.sound) this.sound(s) }
+    dust(x: number, y: number, color: number) { if (this.puff) this.puff(x, y, color) }
 }

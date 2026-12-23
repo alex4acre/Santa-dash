@@ -11,6 +11,21 @@ presents to a whole town.
 | B | Drop a present |
 | Down | Sugar rush, when the cookie bar is full |
 | Up / down | Fly the sleigh, in the campaign |
+| Hold down on a star chimney | Go inside the house |
+
+## Bonus rooms
+
+Some chimneys have a star over them. Stand on one, hold down, and Santa drops
+into a living room decorated for Christmas. The blizzard and the grumps wait
+outside.
+
+- Eat the **cookies and milk**. Jump on the furniture to reach the high ones.
+- Take the **present under the tree** back to the fireplace and press **up**. It
+  holds a **magic bell**, which saves you once, or **spring boots**, which let
+  you jump twice and grip ice for 25 seconds.
+- Some houses have a **sleeping dog**. Running and landing near him wakes him up,
+  so hold **down** to tiptoe. If he catches you he chases you out and keeps the
+  present, but it never costs a life. He can't reach you on the furniture.
 
 ## Endless run: 1P and 2P
 
@@ -49,6 +64,8 @@ In MakeCode Arcade choose Import, then Your GitHub Repo.
 - `levels.ts` has the campaign levels, written as letters you can change.
 - `run.ts` has the rules. The speeds, jump and gaps to tune are near the top and
   in `addRoof`.
+- `house.ts` has the bonus rooms, written as letters, and the dog. `parlor.ts`
+  draws them.
 - `quest.ts` has the extra rules of the campaign.
 - `draw.ts` draws the screen, `art.ts` has the pictures, and the colors are the
   `palette` in `pxt.json`.

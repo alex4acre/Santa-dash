@@ -150,6 +150,97 @@ namespace Art {
             . . . . . . 9 9 . . . . .
         `
     ]
+    export const STAR = img`
+        . . . 5 . . .
+        . . . 5 . . .
+        5 5 5 1 5 5 5
+        . 5 1 1 1 5 .
+        . . 5 5 5 . .
+        . 5 5 . 5 5 .
+        . 5 . . . 5 .
+    `
+    export const BELL = img`
+        . . . 2 . . .
+        . . 5 5 5 . .
+        . 5 1 5 5 5 .
+        . 5 1 5 5 5 .
+        . 5 5 5 5 5 .
+        5 5 5 5 5 5 5
+        . . . e . . .
+    `
+    export const BOOTS = img`
+        . 7 7 7 . . .
+        . 7 7 7 . . .
+        . 7 7 7 . . .
+        . 7 7 7 7 7 .
+        . 7 7 7 7 7 7
+        . 1 . 1 . 1 .
+        1 . 1 . 1 . .
+    `
+    // The big one under the tree
+    export const PRESENT = img`
+        . . . . 2 2 . 2 2 . . . .
+        . . . 2 . . 2 . . 2 . . .
+        . . . . 2 2 2 2 2 . . . .
+        5 5 5 5 5 2 2 2 5 5 5 5 5
+        5 5 5 5 5 2 2 2 5 5 5 5 5
+        5 1 5 5 5 2 2 2 5 5 5 1 5
+        2 2 2 2 2 2 2 2 2 2 2 2 2
+        5 5 5 5 5 2 2 2 5 5 5 5 5
+        5 5 1 5 5 2 2 2 5 1 5 5 5
+        d d d d d 4 4 4 d d d d d
+    `
+    export const STOCKING = img`
+        1 1 1 1 1 .
+        1 1 1 1 1 .
+        . 2 2 2 2 .
+        . 2 2 2 2 .
+        . 2 2 2 2 .
+        . 2 2 2 2 2
+        . 2 2 2 2 2
+        . . 4 4 4 .
+    `
+    // Facing left
+    export const DOG_ASLEEP = img`
+        . . . . . . . . . . d d d d d . . . . . .
+        . . . . . . . . d d d d d d d d d . . . .
+        . . e d d d . d d d d d d d d d d d . . .
+        . e e d d d d d d d d d d d d d d d d . .
+        . e e f f d d d 1 d d d d d d d d d d d .
+        f 1 e 1 d d 2 d 1 1 d d d d e d d d d d .
+        1 1 1 1 1 d 2 1 1 1 1 d d d d e d d d d d
+        . 1 1 1 1 1 1 1 1 . d d d d d e d d d e e
+    `
+    export const DOG = [
+        img`
+            . . . e e . . . . . . . . . . . . . . . .
+            . . e e d d . . . . . . . . . . . . . d .
+            . . e e d d d . . . . . . . . . . . d d .
+            . d d e f d d . . . . . . . . . . . d . .
+            f d d d d d d d d d d d d d d d d d d . .
+            . 1 1 d d d 2 d d d d e e d d d d d . . .
+            . . 3 1 d 2 2 d d d d e e e d d d d . . .
+            . . 3 . . 1 1 d d d d d d d d d d d . . .
+            . . . . . 1 1 1 1 1 1 1 1 d d d d d . . .
+            . . . . . d d . 1 1 . . . d d . . d d . .
+            . . . . d d . . . 1 1 . . d . . . . d d .
+            . . . . d . . . . . 1 . d d . . . . . d .
+        `,
+        img`
+            . . . e e . . . . . . . . . . . . . . . .
+            . . e e d d . . . . . . . . . . . . d . .
+            . . e e d d d . . . . . . . . . . . d d .
+            . d d e f d d . . . . . . . . . . . . d .
+            f d d d d d d d d d d d d d d d d d d d .
+            . 1 1 d d d 2 d d d d e e d d d d d . . .
+            . . . 1 d 2 2 d d d d e e e d d d d . . .
+            . . . . . 1 1 d d d d d d d d d d d . . .
+            . . . . . 1 1 1 1 1 1 1 1 d d d d d . . .
+            . . . . . . d d 1 . . . . . d d d . . . .
+            . . . . . . . d d 1 . . . d d d . . . . .
+            . . . . . . d d 1 . . . . . d d . . . . .
+        `
+    ]
     export const CHIMNEY_TOP = img`
         . 1 1 . . . . . . 1 1 1 .
         1 1 1 1 4 4 4 4 1 1 1 1 1
@@ -182,6 +273,14 @@ namespace Art {
     export const SLEIGH_LEFT = mirror(SLEIGH)
     export const REINDEER_LEFT = REINDEER.map(mirror)
     export const GOOSE_RIGHT = GOOSE.map(mirror)
+    // with a dark edge, so it shows up in front of the moon
+    export const BRIGHT_STAR = image.create(9, 9)
+    const shadow = STAR.clone()
+    shadow.replace(5, 15)
+    shadow.replace(1, 15)
+    for (let i = 0; i < 9; i++) BRIGHT_STAR.drawTransparentImage(shadow, i % 3, Math.idiv(i, 3))
+    BRIGHT_STAR.drawTransparentImage(STAR, 1, 1)
+    export const DOG_RIGHT = DOG.map(mirror)
     export const GRUMP_RIGHT = mirror(GRUMP)
     export const BIG_GRUMP = GRUMP.doubled()
     export const BIG_GRUMP_RIGHT = GRUMP_RIGHT.doubled()
