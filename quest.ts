@@ -129,15 +129,22 @@ class Quest extends Run {
         for (let i = 0; i < plans.length; i++) {
             let things = ""
             let snow = Snow.Packed
+            let tilt = 0
             for (let k = 0; k < plans[i].length; k++) {
                 const c = plans[i].charAt(k)
                 if (c == "~") snow = Snow.Ice
+                else if (c == "+") tilt = -1
+                else if (c == "-") tilt = 1
                 else if (c == "^") y -= 12
                 else if (c == "v") y += 12
                 else things += c
             }
             y = clamp(y, 70, 98)
-            const r = new Roof(x, SPACING * (things.length + 1), y, y, snow)
+            const w = SPACING * (things.length + 1)
+            const drop = tilt * Math.min(24, w * 0.12)
+            y = clamp(y, 70 - Math.min(0, drop), 98 - Math.max(0, drop))
+            const r = new Roof(x, w, y, y + drop, snow)
+            y += drop
             r.color = [6, 4, 11, 14][i % 4]
             this.roofs.push(r)
             for (let k = 0; k < things.length; k++) this.place(things.charAt(k), r, x + SPACING * (k + 1))
@@ -230,7 +237,10 @@ class Quest extends Run {
         this.safe -= dt
         this.dazed -= dt
         this.rush = Math.max(0, this.rush - dt)
-        if (this.dazed > 0 || this.caught) this.dir = 0
+        if (this.dazed > 0 || this.caught) {
+            this.dir = 0
+            this.climb = 0
+        }
 
         this.board(dt, 0)
         if (this.riding()) this.ride(dt, 0)
@@ -396,6 +406,7 @@ class Quest extends Run {
             s.caught = null
             s.on = null
             s.hat = false
+            s.sliding = false
             s.dazed = 0
         }
         this.tell("FLY! GRAB CARROTS")

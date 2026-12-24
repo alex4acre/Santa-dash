@@ -10,6 +10,7 @@ play the campaign and deliver presents to a whole town.
 | A | Jump, hold to go higher |
 | B | Drop a present |
 | Down | Sugar rush, when the cookie bar is full |
+| Hold down on a slope | Squat and slide |
 | Up / down | Fly the sleigh, in the campaign |
 | Hold down on a chimney | Go inside, if it is a secret one |
 
@@ -17,8 +18,11 @@ On the title, left and right pick the game and up and down pick **easy, normal o
 hard**. Harder means a faster blizzard, more and stronger wind, less milk and
 quicker grumps.
 
-## Wind, the hat and the umbrella
+## Slopes, wind, the hat and the umbrella
 
+- **Sloped roofs** are slower to run up. Going down, hold down and Santa squats and
+  slides much faster, right through deep snow. Jump out of a slide to go far. A
+  sugar rush has to wait until you are off the slope.
 - **Gusts** blow in from the left or the right, as tall as the screen, so you
   can't jump over them. Arrows at the edge warn you. Against the wind you are slow
   and your jumps are short. With it you run faster and jump farther.

@@ -15,7 +15,7 @@ const RIDE_HOUSES = 4           // houses full of chimneys on each sleigh ride
 const RIDE_HEIGHT = 36          // y of Santa's boots up there, above every flame
 
 enum Snow { Packed, Ice, Loose }
-enum Sound { Jump, Drop, Deliver, Miss, Eat, Rush, Rumble, Sleigh, Hurt, Stomp, Woof, Magic, Wind }
+enum Sound { Jump, Drop, Deliver, Miss, Eat, Rush, Rumble, Sleigh, Hurt, Stomp, Woof, Magic, Wind, Slide }
 enum Indoors { No, Cozy, Dog }  // what is down a chimney (see house.ts)
 
 // How far between easy (0) and hard (1) the game is at a distance in metres.
@@ -25,6 +25,8 @@ const STORM_SCALE = [0.8, 1, 1.12]      // how fast the blizzard is
 const GUST_WAIT = [18, 13, 9]           // seconds between gusts, more or less
 const GUST_DRAG = [0.55, 0.45, 0.36]    // his speed against the wind
 
+const UPHILL = 2.8              // how much a slope slows him down on the way up
+const SLIDE = 1.6               // sliding speed, compared to running
 const GUST_LENGTH = 150
 const HELD_BACK = 0.35          // wind from the right slows the blizzard too
 const HAT_TIME = 0.9            // how long the hat works as a parachute in one jump
@@ -56,6 +58,10 @@ class Roof {
         return this.y0 + (this.y1 - this.y0) * clamp((x - this.x) / this.w, 0, 1) + this.sink
     }
     end() { return this.x + this.w }
+    // How steep it is: more than 0 is downhill to the right.
+    slope() { return (this.y1 - this.y0) / this.w }
+    // His running speed in a direction: 1, or less when that is uphill
+    pace(dir: number) { return 1 - clamp(-this.slope() * dir * UPHILL, 0, 0.4) }
 }
 
 enum Food { Cookie, Milk, Carrot, Umbrella }
@@ -109,6 +115,7 @@ class Run {
     gifts: Gift[] = []
     sleigh: Sleigh = null
     gusts: Gust[] = []
+    sliding = false             // squatting down on a slope
     hat = false                 // his hat is open as a parachute
     umbrella = 0                // seconds of umbrella left
     house: House = null         // the room he is in, if he is in one
@@ -185,7 +192,13 @@ class Run {
     }
 
     // Down goes into a house if there is one to go into. Otherwise it's a rush.
-    pressDown() { if (!this.house && !this.houseBelow(26, 40)) this.startRush() }
+    pressDown() { if (!this.house && !this.houseBelow(26, 40) && !this.canSlide()) this.startRush() }
+
+    // Only on a slope, with his boots on the roof and not on a chimney
+    protected canSlide() {
+        const r = this.on
+        return r != null && Math.abs(r.slope()) > 0.03 && this.y > r.top(this.x) - 3
+    }
 
     startRush() {
         if (this.cookies < FULL || this.rush > 0 || this.riding()) return
@@ -222,7 +235,7 @@ class Run {
         // The gap is always a fraction of what a running jump can clear.
         const up = last.y1 - y0
         const air = (JUMP + Math.sqrt(JUMP * JUMP - 2 * GRAVITY * up)) / GRAVITY
-        const gap = run * air * between(0.36, 0.45 + 0.15 * ramp(m))
+        const gap = run * last.pace(1) * air * between(0.36, 0.45 + 0.15 * ramp(m))
         const r = new Roof(last.end() + gap, w, y0, y1, snow)
         r.color = [6, 4, 11, 14][Math.randomRange(0, 3)]
 
@@ -449,6 +462,7 @@ class Run {
             if (falling && Math.abs(this.x - s.x) < 14) {
                 s.flight = Flight.Riding
                 s.pilot = this
+                this.sliding = false
                 this.hat = false
                 this.on = null
                 this.wantJump = 0
@@ -527,7 +541,17 @@ class Run {
             grip = 22
             this.once("ICE! HARD TO STOP")
         }
-        if (on && !rushing && !sure) for (const d of on.drifts) if (Math.abs(this.x - d) < DRIFT_WIDTH / 2) {
+        const slid = this.sliding
+        this.sliding = this.climb > 0 && this.canSlide()
+        if (this.sliding) {
+            max = this.topSpeed(m) * SLIDE
+            if (!slid) this.play(Sound.Slide)
+        } else if (on) {
+            if (this.dir) max *= on.pace(this.dir)
+            if (on.slope() > 0.04 && this.dir > 0) this.once("DOWNHILL! HOLD DOWN")
+        }
+        // sliding goes right through deep snow
+        if (on && !rushing && !sure && !this.sliding) for (const d of on.drifts) if (Math.abs(this.x - d) < DRIFT_WIDTH / 2) {
             max *= 0.42
             grip = 650
             this.once("DEEP SNOW! JUMP IT")
@@ -551,7 +575,12 @@ class Run {
 
         const speed = Math.abs(this.vx)
         if (this.dir) this.face = this.dir
-        if (flying) {
+        if (this.sliding) {
+            const down = Math.sign(on.slope())
+            this.face = down
+            this.vx += clamp(down * max - this.vx, -260 * dt, 260 * dt)
+            if (Math.random() < 14 * dt) this.dust(this.x - down * 6, this.y - 1, 1)
+        } else if (flying) {
             // with the umbrella he goes where he likes, but faster with the wind
             this.vx += clamp(this.dir * max + wind * 35 - this.vx, -330 * dt, 330 * dt)
         } else if (wind && !this.dir) {

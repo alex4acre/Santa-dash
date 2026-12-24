@@ -3,6 +3,7 @@
 //   left / right  run          A     jump, hold to go higher
 //   B             drop         down  sugar rush, when the cookie bar is full
 //   up / down     fly the sleigh in the campaign, where A hops off
+//   hold down     on a slope: squat and slide
 //   A again on the way down opens Santa's hat as a parachute
 //   Two Santas at once need two controllers; otherwise either one will do.
 //   hold down     on a secret chimney: go inside. In there, down is for
@@ -71,6 +72,7 @@ function playSound(s: Sound) {
             blip(WaveShape.Sawtooth, 460, 120, 160)
         })
     } else if (s == Sound.Magic) blip(WaveShape.Sine, 900, 2400, 500)
+    else if (s == Sound.Slide) blip(WaveShape.Noise, 1200, 500, 350)
     else if (s == Sound.Wind) blip(WaveShape.Noise, 200, 900, 900)
     else if (s == Sound.Stomp) blip(WaveShape.Square, 200, 500, 120)
     else blip(WaveShape.Noise, 300, 100, 400)

@@ -269,19 +269,29 @@ namespace Art {
         4 4 4 4 4 4 4 4 4 4 4 4 4
     `
 
-    // Santa's frames: 0 stand, 1 stride, 2 feet together
+    // Santa's frames: 0 stand, 1 stride, 2 feet together, 3 squat for a slide
     function frames(green: boolean, flip: boolean): Image[] {
-        return LEGS.map(l => {
+        const all = LEGS.map(l => {
             const p = image.create(16, 16)
             p.drawTransparentImage(BODY, 0, 0)
             p.drawTransparentImage(l, 0, 14)
+            return p
+        })
+        // sitting low, with his legs out in front
+        const squat = image.create(16, 16)
+        squat.drawTransparentImage(BODY, 0, 3)
+        squat.fillRect(4, 14, 9, 2, 2)
+        squat.fillRect(4, 15, 9, 1, 4)
+        squat.fillRect(13, 12, 2, 4, 15)
+        all.push(squat)
+        for (const p of all) {
             if (green) {
                 p.replace(2, 7)
                 p.replace(4, 6)
             }
             if (flip) p.flipX()
-            return p
-        })
+        }
+        return all
     }
     // Player 1 wears red and player 2 wears green.
     export const right = [frames(false, false), frames(true, false)]

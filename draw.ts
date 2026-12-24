@@ -181,6 +181,7 @@ namespace Draw {
         const y = Math.round(run.y) - 15
         let frame = 0
         if (run.riding()) frame = 0
+        else if (run.sliding && run.on) frame = 3
         else if (!run.on) frame = 1
         else if (Math.abs(run.vx) > 6) frame = Math.floor(run.stride / 6) % 2 + 1
         const art = run.face > 0 ? Art.right[who][frame] : Art.left[who][frame]

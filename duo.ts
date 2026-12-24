@@ -68,6 +68,7 @@ class Racer extends Run {
         this.rush = 0
         this.umbrella = 0
         this.hat = false
+        this.sliding = false
         this.floating = false
         this.on = null
     }
