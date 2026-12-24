@@ -189,6 +189,20 @@ class Quest extends Run {
         const free = this.caught
         this.tangles = this.tangles.filter(t => t != free)
         this.caught = null
+        this.tellMate()
+    }
+
+    startRush() {
+        super.startRush()
+        this.tellMate()
+    }
+
+    // Buttons work between ticks, so what they change has to reach the other Santa
+    // before the first one shares the world again.
+    private tellMate() {
+        if (!this.mate) return
+        this.mate.tangles = this.tangles
+        this.mate.cookies = this.cookies
     }
 
     drop() { if (this.dazed <= 0) super.drop() }
