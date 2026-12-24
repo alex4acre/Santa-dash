@@ -88,12 +88,13 @@ class Gust {
 // Lives in one of the houses. Now and then he climbs his ladder and throws things.
 const OWNER_TALL = 18
 const OWNER_WAIT = [5, 3.5, 2.5]        // seconds between visits on easy, normal and hard
+const OWNER_CHANCE = 0.45               // how many houses have a ladder in the endless run
 const THROWN_FALL = 300                 // gravity for slippers and pans
 class Homeowner {
     out = 0                     // 0 is down in his house and 1 is up at the roof
     angry = false               // on his way up, or there already
     happy = false               // got a present, and went back to bed
-    clock = between(0.3, 2)
+    clock = between(0, 0.8)
     left = 0                    // things still to throw
     face = -1
     constructor(public x: number, public home: Roof) { }
@@ -166,6 +167,7 @@ class Run {
     protected hatLeft = HAT_TIME
     protected gustTimer = 6
     protected lastUmbrella = 0
+    protected metOwner = false
     protected lastMilk = 0
     protected nextSleigh = 120    // metres
     protected nextHouse = 30      // metres
@@ -286,8 +288,12 @@ class Run {
             } else if (Math.random() < 0.75) this.addChimney(r, between(0.46, 0.57), m)
             else if (m > 30) r.drifts.push(r.x + w * between(0.4, 0.52))
         }
-        if (m > 70 && r.snow != Snow.Loose && (!this.sleigh || this.sleigh.x < r.x) && Math.random() < 0.3)
+        // the first ladder comes early, so everybody meets one
+        if (m > 30 && r.snow != Snow.Loose && (!this.sleigh || this.sleigh.x < r.x)
+            && (!this.metOwner || Math.random() < OWNER_CHANCE)) {
+            this.metOwner = true
             this.owners.push(new Homeowner(r.x + w * 0.84, r))
+        }
         if (Math.random() < 0.6) {
             const high = Math.min(last.y1, y0)
             for (let i = 0; i < 3; i++)
@@ -502,7 +508,7 @@ class Run {
                 if (near && o.out <= 0 && !target.riding()) o.clock -= dt
                 if (o.clock > 0) continue
                 o.angry = true
-                o.left = Math.randomRange(2, 3)
+                o.left = this.hard + 1
                 o.clock = 0.35
                 this.once("HEY! GET OFF MY ROOF!")
                 this.play(Sound.Hey)
@@ -520,7 +526,7 @@ class Run {
             // high and slow, to about where Santa is going
             o.left--
             o.clock = 0.9
-            const aim = clamp((dx + target.vx * 0.75) / 0.85, -125, 125)
+            const aim = clamp((dx + target.vx * 0.75 + between(-22, 22)) / 0.85, -125, 125)
             this.junk.push(new Junk(o.x + o.face * 5, o.feet() - 14, aim, Math.randomRange(0, 2)))
             this.play(Sound.Throw)
         }
@@ -547,7 +553,9 @@ class Run {
         for (const o of this.owners) {
             const head = o.feet() - OWNER_TALL
             if (o.out < 0.6 || !o.angry || this.vy < 20 || Math.abs(this.x - o.x) > 8 || this.y < head || this.y > head + 9) continue
-            this.vy = -140
+            // as high as a jump, with one to spare: there may be a gap ahead
+            this.vy = -JUMP
+            this.airJump = true
             this.on = null
             this.ledge = 0
             this.rising = false
@@ -574,7 +582,10 @@ class Run {
         this.safe = 1.2
         if (this.rush > 0) return
         this.cookies = Math.max(0, this.cookies - 2)
-        if (this.on) this.vx *= 0.35
+        const r = this.on
+        // not when he is just about to jump
+        const busy = r != null && (r.end() - this.x < 50 || r.chimneys.some(c => c.x > this.x && c.x - this.x < 50))
+        if (r && !busy) this.vx *= 0.4
         this.play(Sound.Hurt)
         for (let i = 0; i < 5; i++) this.dust(this.x, this.y - 10, i % 2 ? 13 : 1)
     }
@@ -834,6 +845,8 @@ class Run {
             this.eat(2)
             this.play(Sound.Deliver)
             this.tell("MERRY CHRISTMAS!")
+            // and he leaves some milk to say thanks
+            this.treats.push(new Treat(o.x, o.home.top(o.x) - 14, Food.Milk))
             for (let i = 0; i < 8; i++) this.dust(o.x, o.feet() - 14, i % 2 ? 5 : 2)
             return false
         }

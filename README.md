@@ -37,7 +37,8 @@ quicker grumps.
 Some houses have a ladder. Now and then the owner climbs up in his pajamas and throws
 slippers, pans and alarm clocks. In the campaign a hit costs milk. Everywhere else you
 stumble and drop two cookies. Jump on his head, or hit him with Santa's hat, to send
-him down for a while. Drop a present on him and he goes back to bed for good.
+him down for a while. Drop a present on him and he goes back to bed for good
+and leaves you some milk.
 
 ## Bonus rooms
 

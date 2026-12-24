@@ -18,33 +18,33 @@ class Level { constructor(public name: string, public need: number, public windy
 
 const LEVELS = [
     new Level("MAPLE STREET", 5, false, [
-        "..", "c", "^c", "-k.c", "d.c", "+c", "^hk", "mc", "."
+        "..", "co", "^c", "-k.c", "d.c", "+c", "^hk", "m.oc", "."
     ]),
     new Level("GRUMP LANE", 6, false, [
-        ".c", "^co", "~.c", ".g", "vp.k", "+c.l", "mc", "^.g.c", "~c", "-.c", "."
+        ".c", "^co", "~.c", ".g", "vp.k", "+c.l", "moc", "^.g.c", "~c.o", "-.c", "."
     ]),
     new Level("REINDEER ROW", 9, false, [
-        ".c", "^c.g", "..s..", "c.c", "vf.c", "c.f", "^h.c", "m.f", "-c.c", "~f", "c.oc", "."
+        ".c", "^c.g", "..s..", "c.oc", "vf.c", "c.f", "^h.c", "mo.f", "-c.c", "~f", "c.oc", "."
     ]),
     new Level("WINDY WAY", 8, true, [
-        ".c", "u.c", "^c..", "-d.c", "h.ko", "~^c.", "vu.g.", "+c.c", "m.c", "^l.c", "vc.", "."
+        ".c", "u.c", "^c.o", "-d.c", "h.ko", "~^c.", "vu.g.", "+c.oc", "m.c", "^l.c", "vc.", "."
     ]),
     new Level("FROSTY HEIGHTS", 10, true, [
-        ".c", "~^c.l", "g.f", "^m.co", "..s..", "vf.g.c", "~c.f", "^p.l.c", "g.k.g", "-f.c", "m~", "~^c.g.f", "vc.l", "."
+        ".c", "~^c.l", "g.f", "^m.co", "..s..", "vf.g.c", "~c.f", "^p.l.co", "g.k.g", "-f.c", "m~", "~^c.g.f", "vco.l", "."
     ]),
     new Level("BIG GRUMP MANOR", 9, true, [
-        ".c", "^f.g", "~c.l.c", "..s..", "vf.f", "^h.g.c", "-m.k", "~vc.f", "l.c.g", "p.oc", "m", "..b..", "."
+        ".c", "^f.g", "~co.l.c", "..s..", "vfo.f", "^h.g.c", "-m.k", "~vc.f", "l.c.g", "p.oc", "m", "..b..", "."
     ]),
     new Level("NUTCRACKER LANE", 8, false, [
-        ".c", "+c", "^.n", "c.oc", "-k.c", "m.n.", "vh.c", "~c", "+c.n", "l.c", "^c.k", "."
+        ".c", "+c", "^.n", "c.oc", "-m.c", "m.n.", "vh.c", "~c.o", "+c.n", "l.c", "^co.k", "."
     ]),
     new Level("SUGAR PLUM SQUARE", 9, false, [
-        ".c", "^..r.", "c.o.c", "..s..", "vr.c", "+f.c", "k.n", "^p.c", "m.r", "~c.l", "-c.n", "c.c", "."
+        ".c", "^..r.", "c.o.c", "..s..", "vr.c", "+f.c", "k.n", "^p.oc", "m.r", "~c.l", "-c.n", "c.oc", "."
     ]),
     new Level("CLOCK TOWER ROW", 10, true, [
-        ".c", "^c.n", "u.c", "-c.r.c", "g.n", "+c.ko", "^m.c", "~f.c", "..s..", "vn.c", "m.c.g", "-r.c", "c.c", "."
+        ".c", "^c.n", "u.oc", "-c.r.c", "g.n", "+c.ko", "^m.c", "~f.c", "..s..", "vn.c", "m.c.g", "-r.c", "c.oc", "."
     ]),
     new Level("RAT KING CASTLE", 9, true, [
-        ".c", "^r.c", "-c.n", "f.k", "+h.c", "m.n.r", "..s..", "vf.c", "~c.r", "g.c.n", "^c.oc", "mk", "..R..", "."
+        ".c", "^r.c", "-c.n", "fo.m", "+h.c", "m.n.r", "..s..", "vfo.c", "~c.r", "g.c.n", "^c.oc", "mk.m", "..R..", "."
     ])
 ]
