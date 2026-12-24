@@ -47,17 +47,19 @@ his head takes three hits before he is small again. He is too big for the bonus 
 
 ## Bonus rooms
 
-Some chimneys are secret ways in, and nothing shows which. Stand on one, hold
-down, and Santa drops into a living room decorated for Christmas. The blizzard and the grumps wait
-outside.
+About half of the chimneys in the campaign, and about a third in the endless run, are secret
+ways in, and nothing shows which. Stand on one, hold down, and Santa drops into a living
+room decorated for Christmas. The blizzard and the grumps wait outside.
 
+- There is a **fireplace at each end**. Press **up** at the one you came from to go back,
+  or at the other one to come out **on a different roof**, farther ahead. In the campaign
+  that works both ways, as often as you like.
 - Eat the **cookies and milk**. Jump on the furniture to reach the high ones.
-- Take the **present under the tree** back to the fireplace and press **up**. It
-  holds a **magic bell**, which saves you once, or **spring boots**, which let
-  you jump twice and grip ice for 25 seconds.
+- Take the **present under the tree** to a fireplace. It holds a **magic bell**, which
+  saves you once, or **spring boots**, which let you jump twice and grip ice for 25 seconds.
 - Some houses have a **sleeping dog**. Running and landing near him wakes him up,
-  so hold **down** to tiptoe. If he catches you he chases you out and keeps the
-  present, but it never costs a life. He can't reach you on the furniture.
+  so hold **down** to tiptoe. If he catches you he chases you out and takes the
+  present back, but it never costs a life. He can't reach you on the furniture.
 
 ## Endless run: 1P and 2P
 

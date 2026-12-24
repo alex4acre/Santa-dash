@@ -103,6 +103,7 @@ class Quest extends Run {
     constructor(public level: Level, hard = 1, public coop = false, leader: Quest = null) {
         super(false, true, false, hard)
         this.storm = -9999
+        this.crowd = coop
         if (leader) {
             this.mate = leader
             this.second = true
@@ -185,6 +186,38 @@ class Quest extends Run {
             for (let k = 0; k < things.length; k++) this.place(things.charAt(k), r, x + SPACING * (k + 1))
             this.goal = r.end() - 24
             x = r.end() + 30
+        }
+        if (!this.coop) this.joinHouses()
+    }
+
+    // About half of the chimneys are the ends of houses: down one, and up another that
+    // is two roofs or more ahead. They work both ways.
+    private joinHouses() {
+        const all: Chimney[] = []
+        const row: number[] = []
+        for (let i = 0; i < this.roofs.length; i++) for (const c of this.roofs[i].chimneys) {
+            all.push(c)
+            row.push(i)
+        }
+        let rest = 1
+        let dog = false
+        for (let i = 0; i < all.length; i++) {
+            const a = all[i]
+            if (a.way || a.fiery) continue
+            if (a.inside == Indoors.No && rest-- > 0) continue
+            for (let k = i + 1; k < all.length && !a.way; k++) {
+                const b = all[k]
+                if (b.way || b.fiery || b.inside != Indoors.No || row[k] < row[i] + 2) continue
+                if (a.inside == Indoors.No) {
+                    a.inside = dog ? Indoors.Dog : Indoors.Cozy
+                    dog = !dog
+                }
+                b.inside = a.inside
+                a.way = b
+                b.way = a
+                rest = 1
+            }
+            if (!a.way) a.inside = Indoors.No
         }
     }
 
@@ -354,9 +387,11 @@ class Quest extends Run {
         this.vy = -130          // hop off, ouch
     }
 
-    leaveHouse(caught: boolean) {
-        super.leaveHouse(caught)
+    leaveHouse(caught: boolean, far: boolean) {
+        super.leaveHouse(caught, far)
         this.safe = 1
+        for (const r of this.roofs) if (this.x > r.x && this.x < r.end()) this.firm = r
+        this.view = clamp(this.x - 58, 0, this.roofs[this.roofs.length - 1].end() - 160)
     }
 
     // He fell between the houses: back to the last roof, one glass poorer.

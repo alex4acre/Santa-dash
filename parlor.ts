@@ -36,7 +36,8 @@ namespace Parlor {
             else if (i % 3 == 1) wreath(p, x, 44)
             else picture(p, x, i)
         }
-        fireplace(p)
+        fireplace(p, FIRE_X)
+        fireplace(p, h.far)
         rug(p, w >> 1)
         for (const f of h.furniture) furnish(p, f)
         tree(p, h.tree)
@@ -79,8 +80,7 @@ namespace Parlor {
         } else p.drawTransparentImage(Art.GIFT, x - 2, 41)
     }
 
-    function fireplace(p: Image) {
-        const x = FIRE_X
+    function fireplace(p: Image, x: number) {
         p.fillRect(x - 17, 17, 35, 40, 4)
         p.fillRect(x - 21, 57, 43, 41, 4)
         for (let y = 21; y < 98; y += 5) {
@@ -179,10 +179,12 @@ namespace Parlor {
             t.fillRect(h.tree - cam + Math.cos(i * 2.6) * (y - 34) * 0.3, y, 1, 1, BULBS[(i + 1) % 4])
         }
         // candle flames, and embers in the grate
-        const fx = FIRE_X - cam
-        for (let i = 0; i < 2; i++) t.fillRect(fx - 19 + i * 37, 45 - (beat + i) % 2, 2, 3, 5)
-        for (let i = 0; i < 6; i++) t.fillRect(fx - 9 + i * 3, 95 - (i + beat) % 2, 3, 3, (i + beat) % 3 ? 14 : 2)
-        if (h.byFire() || !h.present) Draw.arrow(t, fx, 66 + Math.round(Math.sin(time * 6) * 2), -1)
+        for (let side = 0; side < 2; side++) {
+            const fx = (side ? h.far : FIRE_X) - cam
+            for (let i = 0; i < 2; i++) t.fillRect(fx - 19 + i * 37, 45 - (beat + i) % 2, 2, 3, 5)
+            for (let i = 0; i < 6; i++) t.fillRect(fx - 9 + i * 3, 95 - (i + beat) % 2, 3, 3, (i + beat) % 3 ? 14 : 2)
+            Draw.arrow(t, fx, 66 + Math.round(Math.sin(time * 6) * 2), -1)
+        }
 
         if (h.present) t.drawTransparentImage(Art.PRESENT, h.tree - 6 - cam, FLOOR - 10)
         for (const f of h.treats) t.drawTransparentImage(f.food == Food.Milk ? Art.MILK : Art.COOKIE, f.x - cam - 3, f.y - 3)
@@ -213,7 +215,7 @@ namespace Parlor {
     // What is in front of Santa: the dog when he is up, and the present he carries
     export function drawFront(t: Image, h: House, cam: number) {
         const run = h.run
-        if (!h.present) t.drawTransparentImage(Art.PRESENT, Math.round(run.x - cam) - 6, Math.round(run.y) - 26)
+        if (h.carrying) t.drawTransparentImage(Art.PRESENT, Math.round(run.x - cam) - 6, Math.round(run.y) - 26)
         const d = h.dog
         if (!d || !d.awake) return
         const x = Math.round(d.x - cam)

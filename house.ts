@@ -1,8 +1,8 @@
 // Bonus rooms. Santa holds down on the right chimney and drops into somebody's
-// house. Nothing shows which chimneys they are. He leaves by the fireplace, and takes the present from under
-// the tree with him. Some houses have a dog, who wakes up if Santa is noisy.
+// house. Nothing shows which chimneys they are. There is a fireplace at each end: one goes back
+// up, and the other comes out on a different roof. He can take the present from under the tree with him. Some houses have a dog, who wakes up if Santa is noisy.
 //
-// Each piece of text in ROOMS is one room between the fireplace and the tree.
+// Each piece of text in ROOMS is one room between the first fireplace and the tree.
 // Change them, or add your own:
 //   c  cookies            t  table with cookies      m  table with milk
 //   s  sofa               b  bookcase with milk on top (put a sofa next to it)
@@ -19,7 +19,7 @@ const ROOMS = [
 ]
 
 const FLOOR = 98                // y of the floor in every room
-const FIRE_X = 28               // the middle of the fireplace
+const FIRE_X = 28               // the middle of the first fireplace
 const TIPTOE = 24               // walking speed with down held. This never wakes the dog.
 const QUIET = 32                // faster than this makes noise
 const INDOOR_SPEED = 74
@@ -36,7 +36,8 @@ class Dog {
     awake = false
     wait = 0.7                  // a big stretch before he runs
     face = -1
-    constructor(public x: number) { }
+    constructor(public x: number) { this.bed = x }
+    bed: number
 }
 
 class House {
@@ -47,21 +48,36 @@ class House {
     dog: Dog = null
     furniture: Furniture[] = []
     treats: Treat[] = []
+    far: number                 // the middle of the other fireplace
     present = true              // still under the tree
+    carrying = false
     private grounded = false
     private nag = 0
 
-    // door is the chimney he came down
-    constructor(public run: Run, public door: Chimney, public roof: Roof, public room: Room, public power: Power) {
+    // door is the chimney above the first fireplace, and door.way the one above the other
+    constructor(public run: Run, public door: Chimney, public room: Room, public power: Power) {
         const things = room.things
-        this.width = 70 + things.length * 34 + 56
-        this.tree = this.width - 32
+        this.width = 70 + things.length * 34 + 108
+        this.tree = this.width - 84
+        this.far = this.width - FIRE_X
         for (let i = 0; i < things.length; i++) this.place(things.charAt(i), 82 + i * 34)
-        run.x = FIRE_X
+    }
+
+    // He drops into the fireplace below this chimney. A dog has gone back to sleep.
+    enter(from: Chimney) {
+        const run = this.run
+        const first = from == this.door
+        this.age = 0
+        this.nag = 0
+        this.grounded = false
+        run.x = first ? FIRE_X : this.far
         run.y = FLOOR - 34
         run.vx = 0
         run.vy = 0
-        run.face = 1
+        run.face = first ? 1 : -1
+        this.view = first ? 0 : this.width - 160
+        if (this.dog) this.dog = new Dog(this.dog.bed)
+        run.once("TWO FIRES, TWO ROOFS!")
     }
 
     private add(kind: string, x: number, wide: number, high: number) {
@@ -83,7 +99,7 @@ class House {
         } else if (c == "d") this.dog = new Dog(x)
     }
 
-    byFire() { return Math.abs(this.run.x - FIRE_X) < 13 && this.grounded }
+    byFire(x: number) { return Math.abs(this.run.x - x) < 13 && this.grounded }
 
     step(dt: number) {
         this.age += dt
@@ -92,15 +108,16 @@ class House {
         this.takeTreats()
         const run = this.run
         if (this.dog && this.moveDog(this.dog, dt)) {
-            run.leaveHouse(true)
+            run.leaveHouse(true, run.x > this.width / 2)
             return
         }
-        if (this.byFire() && this.age > 1) {
+        const far = this.byFire(this.far)
+        if ((far || this.byFire(FIRE_X)) && this.age > 1) {
             if (run.climb < 0) {
-                run.leaveHouse(false)
+                run.leaveHouse(false, far)
                 return
             }
-            if (!this.present && this.nag <= 0) {
+            if (this.nag <= 0) {
                 this.nag = 3
                 run.tell("PRESS UP TO CLIMB OUT")
             }
@@ -142,7 +159,7 @@ class House {
             run.y = floor
             run.vy = 0
         }
-        run.on = this.grounded ? this.roof : null
+        run.on = this.grounded ? run.roofs[0] : null
         run.stride += Math.abs(run.vx) * dt
     }
 
@@ -167,9 +184,10 @@ class House {
         })
         if (this.present && Math.abs(run.x - this.tree) < 14 && run.y > FLOOR - 12) {
             this.present = false
+            this.carrying = true
             run.play(Sound.Deliver)
             for (let i = 0; i < 10; i++) run.dust(this.tree, FLOOR - 8, i % 2 ? 5 : 1)
-            run.tell("GOT IT! BACK TO THE FIRE")
+            run.tell("GOT IT! NOW FIND A FIRE")
         }
     }
 
