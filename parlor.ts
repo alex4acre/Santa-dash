@@ -215,7 +215,7 @@ namespace Parlor {
     // What is in front of Santa: the dog when he is up, and the present he carries
     export function drawFront(t: Image, h: House, cam: number) {
         const run = h.run
-        if (h.carrying) t.drawTransparentImage(Art.PRESENT, Math.round(run.x - cam) - 6, Math.round(run.y) - 26)
+        if (h.carrier) t.drawTransparentImage(Art.PRESENT, Math.round(h.carrier.x - cam) - 6, Math.round(h.carrier.y) - 26)
         const d = h.dog
         if (!d || !d.awake) return
         const x = Math.round(d.x - cam)

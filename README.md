@@ -94,8 +94,9 @@ In 1P, 2P take turns and the campaign, either controller works.
 
 The campaign with two Santas, for two controllers. You share the milk, the cookies
 and the presents to deliver, and you have to stay on one screen. When one of you
-lands on the sleigh you both ride: that one steers and both can drop presents. The
-bonus rooms are closed, because they only have room for one.
+lands on the sleigh you both ride: that one steers and both can drop presents. When
+one of you goes down a chimney or climbs out, you both do, and you both get what is in
+the present. The dog hears you both, and chases whoever is closest.
 
 ## Campaign
 

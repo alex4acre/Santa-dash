@@ -285,7 +285,8 @@ namespace Draw {
         const cam = Math.round(run.camera())
         if (run.house) {
             Parlor.draw(t, run.house, cam)
-            santa(t, run, cam, who)
+            const crew = run.crew()
+            for (let i = crew.length - 1; i >= 0; i--) santa(t, crew[i], cam, crew.length > 1 ? i : who)
             Parlor.drawFront(t, run.house, cam)
         } else outside(t, run, cam, who)
         for (const p of specks) t.fillRect(p.x - cam, p.y, 2, 2, p.color)
@@ -299,7 +300,9 @@ namespace Draw {
         if (run.duo) duoHud(t, run as Duo)
         else if (run.quest) questHud(t, run as Quest)
         else hud(t, run, who, lives)
-        powers(t, run)
+        const crew = run.crew()
+        if (crew.length > 1) for (let i = 0; i < 2; i++) powers(t, crew[i], i ? 108 : 28, i ? 7 : 2)
+        else powers(t, run, 70, 15)
         if (messageTime > 0) {
             const w = message.length * image.font5.charWidth + 6
             t.fillRect(80 - (w >> 1), 107, w, 10, 15)
@@ -307,17 +310,18 @@ namespace Draw {
         }
     }
 
-    // What he found under the trees
-    function powers(t: Image, run: Run) {
-        let x = 70
+    // What he found under the trees. In co-op the line below is the color of his hat.
+    function powers(t: Image, run: Run, x: number, line: number) {
         if (run.bell) {
             t.fillRect(x, 13, 11, 11, 15)
+            t.fillRect(x, 24, 11, 1, line)
             t.drawTransparentImage(Art.BELL, x + 2, 15)
             x += 13
         }
         // the boots blink when they are nearly worn out
         if (run.boots > 0) {
             t.fillRect(x, 13, 11, 11, 15)
+            t.fillRect(x, 24, 11, 1, line)
             if (run.boots > 4 || Math.floor(run.time * 6) % 2) t.drawTransparentImage(Art.BOOTS, x + 2, 15)
         }
     }

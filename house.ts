@@ -50,8 +50,7 @@ class House {
     treats: Treat[] = []
     far: number                 // the middle of the other fireplace
     present = true              // still under the tree
-    carrying = false
-    private grounded = false
+    carrier: Run = null         // who has it
     private nag = 0
 
     // door is the chimney above the first fireplace, and door.way the one above the other
@@ -63,21 +62,24 @@ class House {
         for (let i = 0; i < things.length; i++) this.place(things.charAt(i), 82 + i * 34)
     }
 
-    // He drops into the fireplace below this chimney. A dog has gone back to sleep.
+    // Everybody drops into the fireplace below this chimney. A dog has gone back to sleep.
     enter(from: Chimney) {
-        const run = this.run
         const first = from == this.door
+        const crew = this.run.crew()
         this.age = 0
         this.nag = 0
-        this.grounded = false
-        run.x = first ? FIRE_X : this.far
-        run.y = FLOOR - 34
-        run.vx = 0
-        run.vy = 0
-        run.face = first ? 1 : -1
+        for (let i = 0; i < crew.length; i++) {
+            const one = crew[i]
+            one.x = (first ? FIRE_X : this.far) + (crew.length > 1 ? i * 14 - 7 : 0)
+            one.y = FLOOR - 34
+            one.vx = 0
+            one.vy = 0
+            one.on = null
+            one.face = first ? 1 : -1
+        }
         this.view = first ? 0 : this.width - 160
         if (this.dog) this.dog = new Dog(this.dog.bed)
-        run.once("TWO FIRES, TWO ROOFS!")
+        this.run.once("TWO FIRES, TWO ROOFS!")
     }
 
     private add(kind: string, x: number, wide: number, high: number) {
@@ -99,21 +101,22 @@ class House {
         } else if (c == "d") this.dog = new Dog(x)
     }
 
-    byFire(x: number) { return Math.abs(this.run.x - x) < 13 && this.grounded }
-
     step(dt: number) {
         this.age += dt
         this.nag -= dt
-        this.moveSanta(dt)
-        this.takeTreats()
         const run = this.run
-        if (this.dog && this.moveDog(this.dog, dt)) {
-            run.leaveHouse(true, run.x > this.width / 2)
-            return
+        const crew = run.crew()
+        for (const one of crew) {
+            if (one != run) run.pass(one)
+            this.moveSanta(one, dt)
+            this.takeTreats(one)
+            if (one != run) one.pass(run)
         }
-        const far = this.byFire(this.far)
-        if ((far || this.byFire(FIRE_X)) && this.age > 1) {
-            if (run.climb < 0) {
+        if (this.dog && this.moveDog(this.dog, crew, dt)) return
+        if (this.age > 1) for (const one of crew) {
+            const far = Math.abs(one.x - this.far) < 13
+            if (!one.on || !far && Math.abs(one.x - FIRE_X) >= 13) continue
+            if (one.climb < 0) {
                 run.leaveHouse(false, far)
                 return
             }
@@ -122,12 +125,13 @@ class House {
                 run.tell("PRESS UP TO CLIMB OUT")
             }
         }
-        const ahead = clamp(run.x - 80 + run.face * 16, 0, this.width - 160)
-        this.view += (ahead - this.view) * Math.min(1, 4 * dt)
+        // look a little ahead of one Santa, or between two
+        const middle = crew.length > 1 ? (crew[0].x + crew[1].x) / 2 : run.x + run.face * 16
+        const ahead = clamp(middle - 80, 0, this.width - 160)
+        this.view += (ahead - this.view) * Math.min(1, (crew.length > 1 ? 8 : 4) * dt)
     }
 
-    private moveSanta(dt: number) {
-        const run = this.run
+    private moveSanta(run: Run, dt: number) {
         // With a dog around he speeds up slowly, so short taps are quiet too.
         const sneak = run.climb > 0
         const max = sneak ? TIPTOE : INDOOR_SPEED
@@ -135,10 +139,10 @@ class House {
         if (run.dir) run.face = run.dir
         run.vx += clamp(run.dir * max - run.vx, -dt * 500, dt * 500) * (run.dir && !sneak && run.vx * run.dir >= 0 ? push / 500 : 1)
 
-        if (run.wantJump > 0 && this.grounded) {
+        if (run.wantJump > 0 && run.on) {
             run.wantJump = 0
             run.vy = -JUMP
-            this.grounded = false
+            run.on = null
             run.play(Sound.Jump)
         }
         if (!run.holdJump && run.vy < -CUT_JUMP) run.vy = -CUT_JUMP
@@ -146,36 +150,35 @@ class House {
         const oldY = run.y
         run.vy += GRAVITY * dt
         run.x = clamp(run.x + run.vx * dt, 10, this.width - 10)
+        // two Santas have to stay on one screen
+        if (run.crew().length > 1) run.x = clamp(run.x, this.view + 6, this.view + 154)
         run.y += run.vy * dt
         let floor = FLOOR
         for (const f of this.furniture) {
             const top = FLOOR - f.high
             if (Math.abs(run.x - f.x) < f.wide / 2 + 3 && oldY <= top + 1 && top < floor) floor = top
         }
-        const was = this.grounded
-        this.grounded = run.vy >= 0 && run.y >= floor
-        if (this.grounded) {
-            if (!was) this.land(run.vy)
+        const was = run.on
+        run.on = run.vy >= 0 && run.y >= floor ? run.roofs[0] : null
+        if (run.on) {
+            if (!was) this.land(run, run.vy)
             run.y = floor
             run.vy = 0
         }
-        run.on = this.grounded ? run.roofs[0] : null
         run.stride += Math.abs(run.vx) * dt
     }
 
-    private land(speed: number) {
+    private land(run: Run, speed: number) {
         if (speed < 50) return
-        const run = this.run
         const sooty = this.age < 1
         for (let i = 0; i < (sooty ? 10 : 3); i++) run.dust(run.x, FLOOR - 2, sooty ? 12 : 13)
-        if (this.dog && !sooty) this.dog.wake += 0.4 * this.earshot(this.dog)
+        if (this.dog && !sooty) this.dog.wake += 0.4 * this.earshot(run, this.dog)
     }
 
     // How well the dog can hear Santa: 1 close by, and less farther away
-    private earshot(d: Dog) { return clamp(1.3 - Math.abs(this.run.x - d.x) / 110, 0.15, 1) }
+    private earshot(run: Run, d: Dog) { return clamp(1.3 - Math.abs(run.x - d.x) / 110, 0.15, 1) }
 
-    private takeTreats() {
-        const run = this.run
+    private takeTreats(run: Run) {
         this.treats = this.treats.filter(t => {
             if (Math.abs(t.x - run.x) > 8 || t.y < run.y - 19 || t.y > run.y + 4) return true
             run.gobble(t.food)
@@ -184,22 +187,26 @@ class House {
         })
         if (this.present && Math.abs(run.x - this.tree) < 14 && run.y > FLOOR - 12) {
             this.present = false
-            this.carrying = true
+            this.carrier = run
             run.play(Sound.Deliver)
             for (let i = 0; i < 10; i++) run.dust(this.tree, FLOOR - 8, i % 2 ? 5 : 1)
             run.tell("GOT IT! NOW FIND A FIRE")
         }
     }
 
-    // Returns true when he catches Santa.
-    private moveDog(d: Dog, dt: number): boolean {
+    // Returns true when he catches a Santa, and chases everybody out.
+    private moveDog(d: Dog, crew: Run[], dt: number): boolean {
         const run = this.run
         if (!d.awake) {
             if (this.age > 0.8) run.once("SHH! HOLD DOWN TO TIPTOE")
-            const noise = Math.abs(run.vx) - QUIET
-            if (noise > 0 && this.grounded) d.wake += noise / 40 * 1.3 * this.earshot(d) * dt
-            else d.wake -= 0.25 * dt
-            d.wake = Math.max(0, d.wake)
+            let quiet = true
+            for (const one of crew) {
+                const noise = Math.abs(one.vx) - QUIET
+                if (noise <= 0 || !one.on) continue
+                quiet = false
+                d.wake += noise / 40 * 1.3 * this.earshot(one, d) * dt
+            }
+            if (quiet) d.wake = Math.max(0, d.wake - 0.25 * dt)
             if (d.wake < 1) return false
             d.awake = true
             run.play(Sound.Woof)
@@ -207,12 +214,19 @@ class House {
             return false
         }
         d.wait -= dt
-        const dx = run.x - d.x
         if (d.wait > 0) return false
+        // after whoever is closest
+        let near = crew[0]
+        for (const one of crew) if (Math.abs(one.x - d.x) < Math.abs(near.x - d.x)) near = one
+        const dx = near.x - d.x
         if (Math.abs(dx) > 3) {
             d.face = dx < 0 ? -1 : 1
             d.x += d.face * DOG_SPEED * dt
         }
-        return Math.abs(dx) < 11 && run.y > FLOOR - 9
+        for (const one of crew) if (Math.abs(one.x - d.x) < 11 && one.y > FLOOR - 9) {
+            run.leaveHouse(true, one.x > this.width / 2)
+            return true
+        }
+        return false
     }
 }

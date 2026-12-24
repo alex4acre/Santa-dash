@@ -103,7 +103,6 @@ class Quest extends Run {
     constructor(public level: Level, hard = 1, public coop = false, leader: Quest = null) {
         super(false, true, false, hard)
         this.storm = -9999
-        this.crowd = coop
         if (leader) {
             this.mate = leader
             this.second = true
@@ -120,6 +119,16 @@ class Quest extends Run {
     }
 
     santas(): Quest[] { return this.mate ? [this, this.mate] : [this] }
+
+    crew(): Run[] { return this.santas() }
+    pass(to: Run) { (to as Quest).share(this) }
+    protected dropAll() {
+        this.dazed = 0
+        this.caught = null
+        this.thrown = null
+        this.bareHead = false
+        this.hat = false
+    }
 
     // Copies everything two Santas have in common.
     private share(o: Quest) {
@@ -187,7 +196,7 @@ class Quest extends Run {
             this.goal = r.end() - 24
             x = r.end() + 30
         }
-        if (!this.coop) this.joinHouses()
+        this.joinHouses()
     }
 
     // About half of the chimneys are the ends of houses: down one, and up another that
@@ -225,8 +234,7 @@ class Quest extends Run {
         const y = r.top(x)
         if (c == "c" || c == "f" || c == "h" || c == "p") {
             const made = new Chimney(x, y - 10, c == "f", (x * 0.013) % 2)
-            if (this.coop) made.inside = Indoors.No     // no room for two in there
-            else if (c == "h") made.inside = Indoors.Cozy
+            if (c == "h") made.inside = Indoors.Cozy
             else if (c == "p") made.inside = Indoors.Dog
             r.chimneys.push(made)
             this.chimneyCount++
@@ -289,7 +297,8 @@ class Quest extends Run {
     step(dt: number) {
         if (this.ending) return
         this.time += dt
-        if (this.dazed > 0) this.climb = 0      // too dizzy for a chimney
+        // too dizzy for a chimney, or stuck
+        for (const s of this.santas()) if (s.dazed > 0 || s.caught) s.climb = 0
         if (this.indoors(dt)) return
         this.nag -= dt
         if (this.level.windy) this.blow(dt, 0)
@@ -389,9 +398,12 @@ class Quest extends Run {
 
     leaveHouse(caught: boolean, far: boolean) {
         super.leaveHouse(caught, far)
-        this.safe = 1
-        for (const r of this.roofs) if (this.x > r.x && this.x < r.end()) this.firm = r
+        for (const s of this.santas()) {
+            s.safe = 1
+            for (const r of this.roofs) if (s.x > r.x && s.x < r.end()) s.firm = r
+        }
         this.view = clamp(this.x - 58, 0, this.roofs[this.roofs.length - 1].end() - 160)
+        if (this.mate) this.pass(this.mate)
     }
 
     // He fell between the houses: back to the last roof, one glass poorer.

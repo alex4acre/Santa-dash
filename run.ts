@@ -175,7 +175,6 @@ class Run {
     protected gustTimer = 6
     protected lastUmbrella = 0
     protected lastChocolate = 0
-    protected crowd = false         // two Santas share the roofs, so nobody goes down
     protected metOwner = false
     protected lastMilk = 0
     protected nextSleigh = 120    // metres
@@ -356,6 +355,13 @@ class Run {
     }
 
     // ------------------------------------------------------------ bonus rooms
+    // Everybody who goes into the houses together: only him, or both in co-op
+    crew(): Run[] { return [this] }
+    // Gives another Santa what they have in common.
+    pass(to: Run) { }
+    // Free to go in, whatever he was doing
+    protected dropAll() { }
+
     // A chimney with a house to visit, if one is this close under his boots
     protected houseBelow(wide: number, deep: number): Chimney {
         if (this.riding()) return null
@@ -369,19 +375,21 @@ class Run {
     // Returns true while he is in a house, and the world outside waits.
     protected indoors(dt: number): boolean {
         this.wipe -= dt
+        const crew = this.crew()
         if (this.house) {
-            this.wantJump -= dt
+            for (const one of crew) one.wantJump -= dt
             this.house.step(dt)
             return true
         }
-        this.boots = Math.max(0, this.boots - dt)
-        if (this.climb <= 0 || !this.on) return false
-        const door = this.houseBelow(9, 3)
-        if (!door) {
-            this.tryChimney()
-            return false
+        let door: Chimney = null
+        for (const one of crew) {
+            one.boots = Math.max(0, one.boots - dt)
+            if (door || one.climb <= 0 || !one.on) continue
+            door = one.houseBelow(9, 3)
+            if (!door) this.tryChimney(one)
         }
-        if (this.giant()) {
+        if (!door) return false
+        if (crew.some(one => one.giant())) {
             this.once("TOO BIG FOR THE CHIMNEY!")
             return false
         }
@@ -392,20 +400,23 @@ class Run {
             door.house = new House(this, door, rooms[Math.randomRange(0, rooms.length - 1)], power)
             if (door.way.way == door) door.way.house = door.house       // it works both ways
         }
-        this.house = door.house
-        this.house.enter(door)
-        this.wantJump = 0
+        for (const one of crew) {
+            one.house = door.house
+            one.wantJump = 0
+            one.dropAll()
+        }
+        door.house.enter(door)
         this.wipe = WIPE
         this.play(Sound.Drop)
         return true
     }
 
     // Holding down on a chimney without a house says so, once.
-    private tryChimney() {
-        if (this.duo || this.crowd) return
+    private tryChimney(one: Run) {
+        if (this.duo) return
         for (const r of this.roofs) for (const c of r.chimneys) {
             const top = c.y + r.sink
-            if (c.tried || c.inside != Indoors.No || Math.abs(this.x - c.x) >= 9 || this.y > top + 1 || this.y <= top - 3) continue
+            if (c.tried || c.inside != Indoors.No || Math.abs(one.x - c.x) >= 9 || one.y > top + 1 || one.y <= top - 3) continue
             c.tried = true
             this.tell("TOO NARROW! TRY ANOTHER")
         }
@@ -425,41 +436,45 @@ class Run {
     leaveHouse(caught: boolean, far: boolean) {
         const h = this.house
         const door = far ? h.door.way : h.door
-        this.house = null
+        const crew = this.crew()
         this.wipe = WIPE
-        this.x = door.x
-        this.y = door.y - 2
-        for (const r of this.roofs) if (r.chimneys.indexOf(door) >= 0) this.y += r.sink
-        this.vx = 0
-        this.vy = -150
-        this.on = null
-        this.ledge = 0
-        this.wantJump = 0
-        this.rising = false
-        this.airJump = true
-        this.trapped = false
+        for (let i = 0; i < crew.length; i++) {
+            const one = crew[i]
+            one.house = null
+            one.x = door.x + (crew.length > 1 ? i * 6 - 3 : 0)
+            one.y = door.y - 2
+            for (const r of this.roofs) if (r.chimneys.indexOf(door) >= 0) one.y += r.sink
+            one.vx = 0
+            one.vy = -150
+            one.on = null
+            one.ledge = 0
+            one.wantJump = 0
+            one.rising = false
+            one.airJump = true
+            one.trapped = false
+        }
         if (!this.quest) {
             this.storm = this.x - 55        // a fair start
             // the blizzard has the first chimney by now
             if (far) h.door.inside = Indoors.No
         }
         for (let i = 0; i < 8; i++) this.dust(this.x, this.y, i % 2 ? 12 : 1)
-        if (caught) this.tell(h.carrying ? "THE DOG TOOK IT BACK!" : "THE DOG CHASED YOU OUT!")
-        else if (h.carrying) {
+        if (caught) this.tell(h.carrier ? "THE DOG TOOK IT BACK!" : "THE DOG CHASED YOU OUT!")
+        else if (h.carrier) {
             this.play(Sound.Magic)
             if (h.power == Power.Bell) {
-                this.bell = true
+                for (const one of crew) one.bell = true
                 this.tell("MAGIC BELL! SAVES YOU ONCE")
             } else {
-                this.boots = BOOT_TIME
+                for (const one of crew) one.boots = BOOT_TIME
                 this.tell("SPRING BOOTS! JUMP TWICE")
             }
         } else {
             this.play(Sound.Jump)
             if (far) this.tell("A DIFFERENT ROOF!")
         }
-        if (caught && h.carrying) h.present = true
-        h.carrying = false
+        if (caught && h.carrier) h.present = true
+        h.carrier = null
     }
 
     // The bell rings instead of something bad happening.
