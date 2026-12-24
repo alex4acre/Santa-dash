@@ -15,7 +15,7 @@ const RIDE_HOUSES = 4           // houses full of chimneys on each sleigh ride
 const RIDE_HEIGHT = 36          // y of Santa's boots up there, above every flame
 
 enum Snow { Packed, Ice, Loose }
-enum Sound { Jump, Drop, Deliver, Miss, Eat, Rush, Rumble, Sleigh, Hurt, Stomp, Woof, Magic, Wind, Slide }
+enum Sound { Jump, Drop, Deliver, Miss, Eat, Rush, Rumble, Sleigh, Hurt, Stomp, Woof, Magic, Wind, Slide, Throw }
 enum Indoors { No, Cozy, Dog }  // what is down a chimney (see house.ts)
 
 // How far between easy (0) and hard (1) the game is at a distance in metres.
@@ -116,6 +116,7 @@ class Run {
     sleigh: Sleigh = null
     gusts: Gust[] = []
     sliding = false             // squatting down on a slope
+    bareHead = false            // his hat is flying around (see quest.ts)
     hat = false                 // his hat is open as a parachute
     umbrella = 0                // seconds of umbrella left
     house: House = null         // the room he is in, if he is in one
@@ -168,7 +169,7 @@ class Run {
         this.holdJump = true
         this.wantJump = 0.12
         // On the way down, a second press opens his hat, unless he is about to land.
-        if (this.house || this.on || this.ledge > 0 || this.airJump || this.umbrella > 0 || this.riding()) return
+        if (this.house || this.on || this.ledge > 0 || this.airJump || this.umbrella > 0 || this.bareHead || this.riding()) return
         if (this.vy < 0 || this.hatLeft <= 0) return
         const soon = this.vy * 0.12 + 3
         for (const r of this.roofs) if (this.x > r.x && this.x < r.end()) {
@@ -193,6 +194,9 @@ class Run {
 
     // Down goes into a house if there is one to go into. Otherwise it's a rush.
     pressDown() { if (!this.house && !this.houseBelow(26, 40) && !this.canSlide()) this.startRush() }
+
+    // Up throws his hat, but only in the campaign.
+    pressUp() { }
 
     // Only on a slope, with his boots on the roof and not on a chimney
     protected canSlide() {

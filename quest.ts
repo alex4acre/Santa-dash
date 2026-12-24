@@ -13,26 +13,50 @@ const SAFE = 1.8                // seconds after a hit when nothing else can hit
 const SKY_TOP = 30              // the highest and lowest the sleigh can fly
 const SKY_LOW = 52
 
-class Grump {
+const HAT_SPEED = 190
+const HAT_OUT = 0.36            // seconds until the hat turns around
+const NUT_SPEED = 78
+const RAT_SPEED = 42
+const CHARGE = [105, 125, 145]  // how fast the Rat King charges
+
+// Everybody who is after Santa. Jumping on one takes 2 health, a present 2 and the hat 1.
+enum Kind { Grump, BigGrump, Nutcracker, Rat, RatKing }
+const HEALTH = [1, 6, 4, 1, 10]
+const TALL = [13, 26, 18, 7, 27]
+const WIDE = [8, 14, 7, 7, 15]      // from the middle to the side
+enum Mood { Walk, Ready, Charge, Tired }
+
+class Foe {
     vy = 0
     face = -1
-    throwing = 1.2              // seconds until the next candy cane
+    throwing = 1.2              // seconds until the next candy cane or nut
     hop = 2
-    hurt = 0                    // the big one blinks for a moment after a bump
-    hits: number
+    hurt = 0                    // blinks for a moment after a bump
+    health: number
     y: number
-    constructor(public x: number, public home: Roof, public big: boolean) {
+    big: boolean                // a boss, who has to be beaten to finish
+    mood = Mood.Walk            // only for the Rat King
+    clock = 1.5                 // seconds until his mood changes
+    constructor(public x: number, public home: Roof, public kind: Kind) {
         this.y = home.top(x)
-        this.hits = big ? 3 : 1
+        this.health = HEALTH[kind]
+        this.big = kind == Kind.BigGrump || kind == Kind.RatKing
     }
-    height() { return this.big ? 26 : 13 }
-    reach() { return this.big ? 14 : 8 }
+    height() { return TALL[this.kind] }
+    reach() { return WIDE[this.kind] }
+}
+
+// Santa's hat, thrown like a boomerang
+class FlyingHat {
+    age = 0
+    constructor(public x: number, public y: number, public face: number) { }
 }
 
 // A candy cane flies out, slows down and comes back, like a boomerang.
 class Cane {
     age = 0
-    constructor(public x: number, public y: number, public vx: number, public pull: number) { }
+    // A nut has a roof to bounce along.
+    constructor(public x: number, public y: number, public vx: number, public pull: number, public roof: Roof = null) { }
 }
 
 class Goose {
@@ -50,7 +74,8 @@ class Quest extends Run {
     safe = 0
     fuel = 0
     won = false
-    grumps: Grump[] = []
+    foes: Foe[] = []
+    thrown: FlyingHat = null
     canes: Cane[] = []
     geese: Goose[] = []
     tangles: Tangle[] = []
@@ -91,7 +116,7 @@ class Quest extends Run {
     private share(o: Quest) {
         this.roofs = o.roofs
         this.treats = o.treats
-        this.grumps = o.grumps
+        this.foes = o.foes
         this.canes = o.canes
         this.geese = o.geese
         this.tangles = o.tangles
@@ -120,7 +145,7 @@ class Quest extends Run {
     camera() { return this.house ? this.house.view : this.view }
     topSpeed(m: number) { return QUEST_SPEED }
     need() { return this.level.need }
-    boss() { return this.grumps.some(g => g.big) }
+    boss() { return this.foes.some(g => g.big) }
 
     private build() {
         let x = 0
@@ -164,7 +189,11 @@ class Quest extends Run {
             this.chimneyCount++
         }
         else if (c == "d") r.drifts.push(x)
-        else if (c == "g" || c == "b") this.grumps.push(new Grump(x, r, c == "b"))
+        else if (c == "g") this.foes.push(new Foe(x, r, Kind.Grump))
+        else if (c == "b") this.foes.push(new Foe(x, r, Kind.BigGrump))
+        else if (c == "n") this.foes.push(new Foe(x, r, Kind.Nutcracker))
+        else if (c == "r") this.foes.push(new Foe(x, r, Kind.Rat))
+        else if (c == "R") this.foes.push(new Foe(x, r, Kind.RatKing))
         else if (c == "l") this.tangles.push(new Tangle(x, y))
         else if (c == "m") this.treats.push(new Treat(x, y - 14, Food.Milk))
         else if (c == "u") this.treats.push(new Treat(x, y - 14, Food.Umbrella))
@@ -226,14 +255,15 @@ class Quest extends Run {
         }
         if (this.ending) return
 
-        for (const g of this.grumps) this.moveGrump(g, dt)
-        this.grumps = this.grumps.filter(g => g.hits > 0)
+        for (const g of this.foes) this.moveFoe(g, dt)
+        this.foes = this.foes.filter(g => g.health > 0)
         for (const c of this.canes) {
             c.age += dt
             c.vx += c.pull * dt
             c.x += c.vx * dt
+            if (c.roof) c.y = c.roof.top(c.x) - 3 - Math.abs(Math.sin(c.age * 7)) * 5
         }
-        this.canes = this.canes.filter(c => c.age < 2)
+        this.canes = this.canes.filter(c => c.age < 2 && (!c.roof || c.x > c.roof.x && c.x < c.roof.end()))
         this.moveGeese(dt)
 
         // look a little ahead of one Santa, or between two
@@ -270,7 +300,8 @@ class Quest extends Run {
         this.gifts = this.gifts.filter(g => this.moveGift(g, dt) && !this.bonk(g))
         this.treats = this.treats.filter(t => this.keepTreat(t))
         this.checkTangles()
-        for (const g of this.grumps) this.touchGrump(g)
+        this.moveHat(dt)
+        for (const g of this.foes) this.touchFoe(g)
         this.canes = this.canes.filter(c => !this.touchCane(c))
         if (this.y > 140) this.climbBack()
         this.checkFlag()
@@ -338,40 +369,126 @@ class Quest extends Run {
         }
     }
 
-    // ------------------------------------------------------------ grumps
-    private moveGrump(g: Grump, dt: number) {
+    // ------------------------------------------------------------ the hat
+    pressUp() {
+        if (this.thrown || this.hat || this.dazed > 0 || this.caught || this.house || this.riding()) return
+        this.thrown = new FlyingHat(this.x + this.face * 6, this.y - 9, this.face)
+        this.bareHead = true
+        this.play(Sound.Throw)
+    }
+
+    private moveHat(dt: number) {
+        const h = this.thrown
+        if (!h) return
+        h.age += dt
+        const dx = this.x - h.x
+        const dy = this.y - 12 - h.y
+        if (h.age < HAT_OUT) h.x += h.face * HAT_SPEED * dt
+        else {
+            // back to Santa, faster and faster, so he always catches it
+            const far = Math.max(1, Math.sqrt(dx * dx + dy * dy))
+            const go = HAT_SPEED * (0.7 + h.age) * dt
+            if (far < go + 7) {
+                this.thrown = null
+                this.bareHead = false
+                return
+            }
+            h.x += dx / far * go
+            h.y += dy / far * go
+        }
+        for (const g of this.foes) {
+            if (g.health <= 0 || g.hurt > 0 || Math.abs(g.x - h.x) > g.reach() + 4) continue
+            if (h.y < g.y - g.height() - 4 || h.y > g.y + 3) continue
+            this.strike(g, 1)
+            h.age = Math.max(h.age, HAT_OUT)
+        }
+        // it knocks candy canes and nuts away
+        this.canes = this.canes.filter(c => {
+            if (Math.abs(c.x - h.x) > 8 || Math.abs(c.y - h.y) > 8) return true
+            for (let i = 0; i < 4; i++) this.dust(c.x, c.y, i % 2 ? 2 : 1)
+            return false
+        })
+    }
+
+    // ------------------------------------------------------------ grumps, nutcrackers and rats
+    private moveFoe(g: Foe, dt: number) {
         // he goes for whoever is closest
         let target: Quest = this
         for (const s of this.santas()) if (Math.abs(s.x - g.x) < Math.abs(target.x - g.x)) target = s
         const dx = target.x - g.x
-        const dy = target.y - g.y
-        const near = Math.abs(dx) < 95 && Math.abs(dy) < 45
-        const ground = g.home.top(g.x)
+        const near = Math.abs(dx) < (g.kind == Kind.RatKing ? 125 : 95) && Math.abs(target.y - g.y) < 45
         g.hurt -= dt
-        if (near) {
-            g.face = dx < 0 ? -1 : 1
-            this.once(g.big ? "BUMP HIS HEAD 3 TIMES!" : "A GRUMP! JUMP ON HIM")
-            g.throwing -= dt
-            if (g.throwing <= 0 && g.hurt <= 0) {
-                g.throwing = THROW_WAIT[this.hard] * (g.big ? 0.74 : 1)
-                this.canes.push(new Cane(g.x, g.y - 8, g.face * 105, -g.face * 105))
-            }
-            if (g.big) {
-                g.x = clamp(g.x + g.face * 24 * dt, g.home.x + 16, g.home.end() - 16)
-                g.hop -= dt
-                if (g.hop <= 0 && g.y >= ground) {
-                    g.hop = 2.4
-                    g.vy = -120
-                }
+        if (g.kind == Kind.Rat) this.moveRat(g, dt)
+        else if (near) {
+            if (g.kind == Kind.RatKing) this.moveKing(g, dx, dt)
+            else {
+                g.face = dx < 0 ? -1 : 1
+                this.moveThrower(g, dt)
             }
         }
+        const ground = g.home.top(g.x)
         g.vy += GRAVITY * dt
         g.y = Math.min(ground, g.y + g.vy * dt)
         if (g.y >= ground) g.vy = 0
     }
 
-    private touchGrump(g: Grump) {
-        if (g.hits <= 0) return
+    private walk(g: Foe, speed: number, dt: number) {
+        const side = g.reach() + 2
+        g.x = clamp(g.x + g.face * speed * dt, g.home.x + side, g.home.end() - side)
+    }
+
+    private moveThrower(g: Foe, dt: number) {
+        const nuts = g.kind == Kind.Nutcracker
+        this.once(g.big ? "BUMP HIS HEAD 3 TIMES!" : nuts ? "BUMP NUTCRACKERS TWICE" : "A GRUMP! JUMP ON HIM")
+        g.throwing -= dt
+        if (g.throwing <= 0 && g.hurt <= 0) {
+            g.throwing = THROW_WAIT[this.hard] * (g.big ? 0.74 : 1)
+            if (nuts) this.canes.push(new Cane(g.x + g.face * 6, g.y - 6, g.face * NUT_SPEED, 0, g.home))
+            else this.canes.push(new Cane(g.x, g.y - 8, g.face * 105, -g.face * 105))
+        }
+        // nutcrackers march, but stand still to crack a nut
+        if (nuts && g.throwing > 0.5) this.walk(g, 13, dt)
+        if (!g.big) return
+        this.walk(g, 24, dt)
+        g.hop -= dt
+        if (g.hop <= 0 && g.y >= g.home.top(g.x)) {
+            g.hop = 2.4
+            g.vy = -120
+        }
+    }
+
+    // Little rats run up and down their roof.
+    private moveRat(g: Foe, dt: number) {
+        const was = g.x
+        this.walk(g, RAT_SPEED, dt)
+        if (g.x == was) g.face = -g.face
+    }
+
+    // The Rat King walks, shakes with anger, charges, and then has to catch his breath.
+    private moveKing(g: Foe, dx: number, dt: number) {
+        this.once("BUMP THE RAT KING 5 TIMES")
+        g.clock -= dt
+        if (g.mood == Mood.Walk) {
+            if (Math.abs(dx) > 4) g.face = dx < 0 ? -1 : 1
+            this.walk(g, 26, dt)
+        } else if (g.mood == Mood.Charge) this.walk(g, CHARGE[this.hard], dt)
+        if (g.clock > 0) return
+        g.mood = (g.mood + 1) % 4
+        g.clock = [1.6, 0.7, 1, 1.3][g.mood]
+        if (g.mood == Mood.Ready) {
+            g.face = dx < 0 ? -1 : 1
+            this.play(Sound.Rumble)
+        } else if (g.mood == Mood.Walk && this.foes.filter(f => f.kind == Kind.Rat && f.home == g.home).length < 2) {
+            // he calls a little rat out from behind him
+            const rat = new Foe(g.x, g.home, Kind.Rat)
+            rat.face = -g.face
+            rat.hurt = 0.8
+            this.foes.push(rat)
+        }
+    }
+
+    private touchFoe(g: Foe) {
+        if (g.health <= 0) return
         const dx = this.x - g.x
         const top = g.y - g.height()
         if (this.riding() || Math.abs(dx) > g.reach() || this.y < top || this.y - 14 > g.y) return
@@ -379,26 +496,43 @@ class Quest extends Run {
             this.vy = -140
             this.on = null
             this.ledge = 0
-            this.strike(g)
+            this.strike(g, 2)
         } else if (g.hurt <= 0) this.hurt(g.x)
     }
 
-    private strike(g: Grump) {
+    private strike(g: Foe, damage: number) {
         if (g.hurt > 0) return
-        g.hits--
+        g.health -= damage
         g.hurt = 0.9
         this.play(Sound.Stomp)
-        for (let i = 0; i < 8; i++) this.dust(g.x, g.y - 8, i % 2 ? 7 : 1)
-        if (g.hits > 0) return
+        const color = [7, 7, 2, 10, 10][g.kind]
+        for (let i = 0; i < 8; i++) this.dust(g.x, g.y - 8, i % 2 ? color : 1)
+        if (g.health > 0) {
+            if (g.kind == Kind.RatKing) {
+                // halfway through he drops some milk
+                const half = HEALTH[g.kind] / 2
+                if (g.health <= half && g.health + damage > half)
+                    this.treats.push(new Treat(g.home.x + g.home.w / 2, g.home.top(g.home.x + g.home.w / 2) - 14, Food.Milk))
+                // he bolts for the far side of the roof, out from under Santa
+                g.face = g.x < (g.home.x + g.home.end()) / 2 ? 1 : -1
+                g.mood = Mood.Charge
+                g.clock = 1.1
+            }
+            return
+        }
         this.eat(2)
-        if (g.big) this.tell("BIG GRUMP IS BEATEN!")
+        if (g.kind == Kind.BigGrump) this.tell("BIG GRUMP IS BEATEN!")
+        else if (g.kind == Kind.RatKing) {
+            this.tell("THE RAT KING IS BEATEN!")
+            for (const f of this.foes) if (f.kind == Kind.Rat) f.health = 0      // the rest run away
+        }
     }
 
     // A present on the head works too.
     private bonk(gift: Gift): boolean {
-        for (const g of this.grumps)
+        for (const g of this.foes)
             if (Math.abs(gift.x - g.x) < g.reach() && gift.y > g.y - g.height() && gift.y < g.y + 3) {
-                this.strike(g)
+                this.strike(g, 2)
                 return true
             }
         return false
@@ -520,7 +654,7 @@ class Quest extends Run {
             this.ending = "LEVEL CLEAR!"
         } else if (this.nag <= 0) {
             this.nag = 3
-            this.tell(left > 0 ? left + " MORE TO DELIVER!" : "BEAT THE BIG GRUMP!")
+            this.tell(left > 0 ? left + " MORE TO DELIVER!" : this.foes.some(g => g.kind == Kind.RatKing) ? "BEAT THE RAT KING!" : "BEAT THE BIG GRUMP!")
         }
     }
 }

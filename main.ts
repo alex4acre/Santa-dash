@@ -4,6 +4,7 @@
 //   B             drop         down  sugar rush, when the cookie bar is full
 //   up / down     fly the sleigh in the campaign, where A hops off
 //   hold down     on a slope: squat and slide
+//   up            throw Santa's hat like a boomerang, in the campaign
 //   A again on the way down opens Santa's hat as a parachute
 //   Two Santas at once need two controllers; otherwise either one will do.
 //   hold down     on a secret chimney: go inside. In there, down is for
@@ -72,6 +73,7 @@ function playSound(s: Sound) {
             blip(WaveShape.Sawtooth, 460, 120, 160)
         })
     } else if (s == Sound.Magic) blip(WaveShape.Sine, 900, 2400, 500)
+    else if (s == Sound.Throw) blip(WaveShape.Triangle, 500, 900, 180)
     else if (s == Sound.Slide) blip(WaveShape.Noise, 1200, 500, 350)
     else if (s == Sound.Wind) blip(WaveShape.Noise, 200, 900, 900)
     else if (s == Sound.Stomp) blip(WaveShape.Square, 200, 500, 120)
@@ -195,7 +197,10 @@ function listen(p: number, c: controller.Controller) {
         if (at == Screen.Playing) santa(p).pressDown()
         else harder(-1)
     })
-    c.up.onEvent(ControllerButtonEvent.Pressed, () => harder(1))
+    c.up.onEvent(ControllerButtonEvent.Pressed, () => {
+        if (at == Screen.Playing) santa(p).pressUp()
+        else harder(1)
+    })
     c.left.onEvent(ControllerButtonEvent.Pressed, () => choose(-1))
     c.right.onEvent(ControllerButtonEvent.Pressed, () => choose(1))
 }
@@ -291,7 +296,8 @@ function drawTitle(t: Image) {
     if (hard < 2) Draw.arrow(t, 80 + wide, 65, -1)
 }
 
-const TIPS = ["DROP AS YOU JUMP OVER", "STOMP ON THE GRUMPS", "FLY WITH UP AND DOWN", "HOLD A TO RIDE WIND", "TAP A IN THE LIGHTS", "HE HAS A HARD HEAD"]
+const TIPS = ["DROP AS YOU JUMP OVER", "UP THROWS YOUR HAT", "FLY WITH UP AND DOWN", "HOLD A TO RIDE WIND", "TAP A IN THE LIGHTS", "HE HAS A HARD HEAD",
+    "NUTS ROLL. JUMP THEM", "RATS NEVER STOP", "ALMOST THERE!", "BUMP HIM AS HE RESTS"]
 
 function drawCampaign(t: Image) {
     const q = run as Quest
@@ -314,7 +320,7 @@ function drawCampaign(t: Image) {
         Draw.centered(t, "TRY LEVEL " + (level + 1) + " AGAIN", 44, 1, image.font5)
     } else {
         Draw.centered(t, "YOU DID IT!", 18, 1, big)
-        Draw.centered(t, "THE GRUMPS ARE GONE", 34, 5, image.font5)
+        Draw.centered(t, "THE RAT KING IS GONE", 34, 5, image.font5)
         Draw.centered(t, "CHRISTMAS IS SAVED", 44, 1, image.font5)
     }
     if (settled()) Draw.centered(t, "PRESS A", 60, 1, image.font5)

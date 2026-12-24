@@ -11,6 +11,7 @@ play the campaign and deliver presents to a whole town.
 | B | Drop a present |
 | Down | Sugar rush, when the cookie bar is full |
 | Hold down on a slope | Squat and slide |
+| Up | Throw Santa's hat, in the campaign |
 | Up / down | Fly the sleigh, in the campaign |
 | Hold down on a chimney | Go inside, if it is a secret one |
 
@@ -90,6 +91,14 @@ reach the flag to clear a level. Your progress is saved.
   roofs give back two.
 - **Grumps** throw candy canes that come back. Jump on their heads, or drop a
   present on them. The big one needs three bumps.
+- **Santa's hat** is a boomerang: press up. It hits everyone in its way and knocks
+  candy canes and nuts out of the air. It is weaker than a jump, so bosses need more
+  of it, and until it is back he has no parachute.
+- **Nutcrackers** march and crack nuts that roll along the roof. Jump over the nuts.
+  Two jumps on the head or four hats beat one.
+- **The Rat King** is the last boss. He shakes, charges, and then has to rest, and he
+  calls little rats. Five jumps on his crown beat him,
+  and he drops milk halfway.
 - **Tangled lights** hold you until you tap A four times.
 - **The sleigh** runs on carrots. Fly with the arrows, grab more carrots, and
   dodge the geese: they knock carrots loose. Press A to hop off. It goes back to

@@ -184,10 +184,11 @@ namespace Draw {
         else if (run.sliding && run.on) frame = 3
         else if (!run.on) frame = 1
         else if (Math.abs(run.vx) > 6) frame = Math.floor(run.stride / 6) % 2 + 1
-        const art = run.face > 0 ? Art.right[who][frame] : Art.left[who][frame]
+        let art = run.face > 0 ? Art.right : Art.left
+        if (run.bareHead) art = run.face > 0 ? Art.bareRight : Art.bareLeft
         if (run.rush > 0 && !run.house) for (let i = 1; i < 4; i++)
             t.fillRect(x + 8 - run.face * (6 + i * 6), y + 1 + i * 3, 5, 1, i % 2 ? 5 : 1)
-        t.drawTransparentImage(art, x, y)
+        t.drawTransparentImage(art[who][frame], x, y)
         if (run.riding() || run.house) return
         if (run.gliding()) t.drawTransparentImage(Art.UMBRELLA, x + 1, y - 8)
         else if (run.hat) t.drawTransparentImage(who ? Art.HAT_GREEN : Art.HAT, x + 1, y - 7)
@@ -336,6 +337,28 @@ namespace Draw {
         }
     }
 
+    function foe(t: Image, q: Quest, g: Foe, cam: number) {
+        const p = (g.face < 0 ? Art.foesLeft : Art.foesRight)[g.kind]
+        let x = Math.round(g.x - cam)
+        const y = Math.round(g.y)
+        if (g.big && g.health < HEALTH[g.kind]) {
+            t.fillRect(x - 13, y - p.height - 6, 26, 3, 15)
+            t.fillRect(x - 12, y - p.height - 5, Math.ceil(24 * g.health / HEALTH[g.kind]), 1, 2)
+        }
+        if (g.hurt > 0 && Math.floor(q.time * 14) % 2) return
+        // the Rat King shakes just before he charges
+        if (g.mood == Mood.Ready) x += Math.floor(q.time * 20) % 2 * 2 - 1
+        t.drawTransparentImage(p, x - (p.width >> 1), y - p.height)
+        if (g.mood == Mood.Tired) for (let i = 0; i < 3; i++) {
+            const a = q.time * 7 + i * 2.1
+            t.fillRect(x + g.face * 5 + Math.cos(a) * 11, y - p.height + Math.sin(a) * 3, 2, 2, 5)
+        }
+        if (g.kind == Kind.Rat || g.kind == Kind.RatKing || g.throwing >= 0.4) return
+        // he lifts a cane just before he throws it, and a nutcracker opens his mouth
+        if (g.kind == Kind.Nutcracker) t.fillRect(x + (g.face < 0 ? -2 : -1), y - 10, 4, 3, 15)
+        else t.drawTransparentImage(Art.CANE, x + g.face * 6 - 2, y - g.height() - 5)
+    }
+
     // Everything that is only in the campaign
     function troubles(t: Image, q: Quest, cam: number) {
         const gx = Math.round(q.goal - cam)
@@ -356,18 +379,18 @@ namespace Draw {
                 if (i % 3 == 0) t.fillRect(x + i, y - h, 2, 2, [2, 5, 7, 9][(i + 9) / 3 % 4])
             }
         }
-        for (const g of q.grumps) {
-            if (g.hurt > 0 && Math.floor(q.time * 14) % 2) continue
-            const left = g.face < 0
-            const p = g.big ? (left ? Art.BIG_GRUMP : Art.BIG_GRUMP_RIGHT) : (left ? Art.GRUMP : Art.GRUMP_RIGHT)
-            const x = Math.round(g.x - cam)
-            // he lifts a cane just before he throws it
-            t.drawTransparentImage(p, x - (p.width >> 1), Math.round(g.y) - p.height)
-            if (g.throwing < 0.4) t.drawTransparentImage(Art.CANE, x + g.face * 6 - 2, Math.round(g.y) - g.height() - 5)
-        }
+        for (const g of q.foes) foe(t, q, g, cam)
         for (const c of q.canes) {
-            const p = Math.floor(c.age * 12) % 2 ? Art.CANE : Art.mirror(Art.CANE)
+            const spin = Math.floor(c.age * 12) % 2
+            const p = c.roof ? Art.NUT : spin ? Art.CANE : Art.mirror(Art.CANE)
             t.drawTransparentImage(p, Math.round(c.x - cam) - 2, Math.round(c.y) - 3)
+        }
+        const all = q.santas()
+        for (let i = 0; i < all.length; i++) {
+            const h = all[i].thrown
+            if (!h) continue
+            const p = i ? Art.THROWN_GREEN : Art.THROWN
+            t.drawTransparentImage(Math.floor(h.age * 16) % 2 ? p : Art.mirror(p), Math.round(h.x - cam) - 4, Math.round(h.y) - 2)
         }
         for (const g of q.geese) {
             const frame = Math.floor(g.age * 7) % 2

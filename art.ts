@@ -153,6 +153,67 @@ namespace Art {
         . . 6 6 7 7 6 6 6 . .
         . . 7 7 . . 7 7 . . .
     `
+    // Red coat, tall black hat and big teeth, facing left
+    export const NUTCRACKER = img`
+        . . . f f f f f . . .
+        . . . f f f f f . . .
+        . . . f f f f f . . .
+        . . . f 5 f f f . . .
+        . . . 5 5 5 5 5 . . .
+        . . . d d d d d 1 . .
+        . . . f d f d d 1 . .
+        . . . 3 d d 3 d 1 . .
+        . . . 1 1 1 1 d 1 . .
+        . . . f 1 1 f 1 . . .
+        . . 2 5 1 1 5 2 2 . .
+        . 2 2 2 5 5 2 2 2 2 .
+        . 2 . 2 5 5 2 2 . 2 .
+        . d . 5 5 5 5 5 . d .
+        . . . 1 1 1 1 1 . . .
+        . . . 1 1 . 1 1 . . .
+        . . . f f . f f . . .
+        . . f f f f f f . . .
+    `
+    export const NUT = img`
+        . d d d .
+        d d e d d
+        e d e d e
+        e e e e e
+        . e e e .
+    `
+    // Facing left
+    export const RAT = img`
+        . . 3 3 . . . . . . . . .
+        . . a a a a a . . . . . 3
+        . f a a a a a a a . . 3 .
+        3 a a a a a a a a a 3 . .
+        . 1 1 a a a a a a a . . .
+        . . . 3 . 3 . 3 . 3 . . .
+    `
+    // The Rat King, facing left. He is drawn twice as big.
+    export const RAT_KING = img`
+        . . . 5 . 5 . 5 . . . . . . .
+        . . . 5 5 5 5 5 . . . . . . .
+        . . . 5 2 5 2 5 a a . . . . .
+        . . a a a a a a 3 a . . . . .
+        . . f 2 a a a a a a . . . . .
+        3 a a a a a a a a . . . . . .
+        . 1 1 a a a a a 1 . . . . . .
+        . . 1 . 1 1 1 1 1 2 . . . . .
+        . . a a 2 2 5 2 2 2 2 . . . .
+        . . . a a 2 2 2 2 2 2 . . . 3
+        . . . . 1 1 1 2 2 2 2 2 . . 3
+        . . . . a a a 2 2 2 2 2 . 3 .
+        . . . . a a a a 2 2 2 2 3 . .
+        . . . . 3 3 . 3 3 1 1 1 . . .
+    `
+    // Santa's hat, spinning
+    export const THROWN = img`
+        . . . 2 2 2 . . .
+        1 1 2 2 2 2 2 . .
+        1 1 2 2 2 2 2 2 .
+        . 1 1 1 1 1 1 1 1
+    `
     // Facing left
     export const GOOSE = [
         img`
@@ -270,16 +331,23 @@ namespace Art {
     `
 
     // Santa's frames: 0 stand, 1 stride, 2 feet together, 3 squat for a slide
-    function frames(green: boolean, flip: boolean): Image[] {
+    function frames(green: boolean, flip: boolean, bare = false): Image[] {
+        const body = BODY.clone()
+        if (bare) {
+            // white hair where the hat was
+            body.fillRect(0, 0, 16, 3, 0)
+            body.fillRect(0, 3, 4, 1, 0)
+            body.fillRect(5, 2, 6, 1, 1)
+        }
         const all = LEGS.map(l => {
             const p = image.create(16, 16)
-            p.drawTransparentImage(BODY, 0, 0)
+            p.drawTransparentImage(body, 0, 0)
             p.drawTransparentImage(l, 0, 14)
             return p
         })
         // sitting low, with his legs out in front
         const squat = image.create(16, 16)
-        squat.drawTransparentImage(BODY, 0, 3)
+        squat.drawTransparentImage(body, 0, 3)
         squat.fillRect(4, 14, 9, 2, 2)
         squat.fillRect(4, 15, 9, 1, 4)
         squat.fillRect(13, 12, 2, 4, 15)
@@ -296,12 +364,16 @@ namespace Art {
     // Player 1 wears red and player 2 wears green.
     export const right = [frames(false, false), frames(true, false)]
     export const left = [frames(false, true), frames(true, true)]
+    export const bareRight = [frames(false, false, true), frames(true, false, true)]
+    export const bareLeft = [frames(false, true, true), frames(true, true, true)]
 
     export function mirror(p: Image): Image {
         const q = p.clone()
         q.flipX()
         return q
     }
+    export const THROWN_GREEN = THROWN.clone()
+    THROWN_GREEN.replace(2, 7)
     export const HAT_GREEN = HAT.clone()
     HAT_GREEN.replace(2, 7)
     export const SLEIGH_LEFT = mirror(SLEIGH)
@@ -311,4 +383,8 @@ namespace Art {
     export const GRUMP_RIGHT = mirror(GRUMP)
     export const BIG_GRUMP = GRUMP.doubled()
     export const BIG_GRUMP_RIGHT = GRUMP_RIGHT.doubled()
+    const KING = RAT_KING.doubled()
+    // in the order of Kind, in quest.ts
+    export const foesLeft = [GRUMP, BIG_GRUMP, NUTCRACKER, RAT, KING]
+    export const foesRight = [GRUMP_RIGHT, BIG_GRUMP_RIGHT, mirror(NUTCRACKER), mirror(RAT), mirror(KING)]
 }
