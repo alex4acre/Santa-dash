@@ -32,6 +32,7 @@ class Racer extends Run {
     // One tick of this Santa only
     act(dt: number) {
         this.wait -= dt
+        this.safe -= dt
         this.ledge -= dt
         this.wantJump -= dt
         this.rush = Math.max(0, this.rush - dt)
@@ -53,6 +54,7 @@ class Racer extends Run {
             if (this.on || this.balloon <= 0) this.floating = false
         }
         this.treats = this.treats.filter(t => this.keepTreat(t))
+        if (!this.floating) this.meetOwners()
         if (this.y > 140) this.hurt = "FELL!"
         else if (this.trapped && this.storm > this.x + 1) this.hurt = "SNOWED IN!"
         if (this.hurt) this.lose()
@@ -154,13 +156,18 @@ class Duo extends Racer {
         if (s.away <= 0) ahead = Math.max(ahead, s.x)
         if (ahead > 50 * METRE) this.blow(dt, ahead / METRE)
         s.gusts = this.gusts
+        this.moveOwners(dt, this.santas())
+        s.owners = this.owners
+        s.junk = this.junk
         this.secondFirst = !this.secondFirst
         const a = this.secondFirst ? s : this
         const b = this.secondFirst ? this : s
         a.act(dt)
         b.treats = a.treats
+        b.junk = a.junk
         b.act(dt)
         a.treats = b.treats
+        a.junk = b.junk
         a.bounceOn(b)
         b.bounceOn(a)
         this.moveRoofs(dt)

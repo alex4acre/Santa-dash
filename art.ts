@@ -174,6 +174,74 @@ namespace Art {
         . . . f f . f f . . .
         . . f f f f f f . . .
     `
+    // In his pajamas and nightcap, facing left. The second one is about to throw.
+    export const OWNER = [
+        img`
+            . . . . . 9 9 9 . . .
+            . . . . 9 9 9 9 9 . .
+            . . . 9 9 9 9 9 9 9 .
+            . . . 1 1 1 1 1 1 9 .
+            . . . d d d d d e 1 .
+            . . f f d f d d d . .
+            . . 3 d d d d d d . .
+            . . e e e e e d . . .
+            . . . d f d d d . . .
+            . . 9 9 1 9 9 1 9 . .
+            . 9 9 9 1 9 9 1 9 9 .
+            . 9 . 9 1 9 9 1 . 9 .
+            . d . 9 1 9 9 1 . d .
+            . . . 9 1 9 9 1 . . .
+            . . . 9 1 9 9 1 . . .
+            . . . 9 9 . 9 9 . . .
+            . . . 9 9 . 9 9 . . .
+            . . 2 2 2 2 2 2 . . .
+        `,
+        img`
+            . . . . . 9 9 9 . . .
+            . . . . 9 9 9 9 9 . .
+            . . . 9 9 9 9 9 9 9 .
+            . . . 1 1 1 1 1 1 9 .
+            . . . d d d d d e 1 d
+            . . f f d f d d d . 9
+            . . 3 d d d d d d . 9
+            . . e f f f e d . 9 9
+            . . . f f f d d . 9 .
+            . . 9 9 1 9 9 1 9 9 .
+            . 9 9 9 1 9 9 1 9 . .
+            . 9 . 9 1 9 9 1 . . .
+            . d . 9 1 9 9 1 . . .
+            . . . 9 1 9 9 1 . . .
+            . . . 9 1 9 9 1 . . .
+            . . . 9 9 . 9 9 . . .
+            . . . 9 9 . 9 9 . . .
+            . . 2 2 2 2 2 2 . . .
+        `
+    ]
+    // A slipper, a frying pan and an alarm clock
+    export const JUNK = [
+        img`
+            . . . . 3 3 .
+            2 2 2 . . 3 3
+            2 2 2 2 3 3 3
+            1 1 1 1 1 1 1
+        `,
+        img`
+            . f f f . . . . .
+            f a a a f . . . .
+            f a a a f e e e e
+            f a a a f . . . .
+            . f f f . . . . .
+        `,
+        img`
+            . 5 . . . 5 .
+            . 5 2 2 2 5 .
+            . 2 1 f 1 2 .
+            . 2 1 f f 2 .
+            . 2 1 1 1 2 .
+            . . 2 2 2 . .
+            . f . . . f .
+        `
+    ]
     export const NUT = img`
         . d d d .
         d d e d d
@@ -378,6 +446,7 @@ namespace Art {
     HAT_GREEN.replace(2, 7)
     export const SLEIGH_LEFT = mirror(SLEIGH)
     export const REINDEER_LEFT = REINDEER.map(mirror)
+    export const OWNER_RIGHT = OWNER.map(mirror)
     export const GOOSE_RIGHT = GOOSE.map(mirror)
     export const DOG_RIGHT = DOG.map(mirror)
     export const GRUMP_RIGHT = mirror(GRUMP)

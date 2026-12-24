@@ -15,7 +15,7 @@ const RIDE_HOUSES = 4           // houses full of chimneys on each sleigh ride
 const RIDE_HEIGHT = 36          // y of Santa's boots up there, above every flame
 
 enum Snow { Packed, Ice, Loose }
-enum Sound { Jump, Drop, Deliver, Miss, Eat, Rush, Rumble, Sleigh, Hurt, Stomp, Woof, Magic, Wind, Slide, Throw }
+enum Sound { Jump, Drop, Deliver, Miss, Eat, Rush, Rumble, Sleigh, Hurt, Stomp, Woof, Magic, Wind, Slide, Throw, Hey, Land, Catch, Crack, Burn }
 enum Indoors { No, Cozy, Dog }  // what is down a chimney (see house.ts)
 
 // How far between easy (0) and hard (1) the game is at a distance in metres.
@@ -85,6 +85,31 @@ class Gust {
     }
 }
 
+// Lives in one of the houses. Now and then he climbs his ladder and throws things.
+const OWNER_TALL = 18
+const OWNER_WAIT = [5, 3.5, 2.5]        // seconds between visits on easy, normal and hard
+const THROWN_FALL = 300                 // gravity for slippers and pans
+class Homeowner {
+    out = 0                     // 0 is down in his house and 1 is up at the roof
+    angry = false               // on his way up, or there already
+    happy = false               // got a present, and went back to bed
+    clock = between(0.3, 2)
+    left = 0                    // things still to throw
+    face = -1
+    constructor(public x: number, public home: Roof) { }
+    // y of his slippers
+    feet() {
+        const top = this.home.top(this.x)
+        return top + 8 + (1 - this.out) * (130 - top)
+    }
+}
+
+class Junk {
+    vy = -THROWN_FALL * 0.4
+    age = 0
+    constructor(public x: number, public y: number, public vx: number, public kind: number) { }
+}
+
 const DRIFT_WIDTH = 26
 const WIPE = 0.4                // seconds for the screen to open
 
@@ -116,6 +141,9 @@ class Run {
     sleigh: Sleigh = null
     gusts: Gust[] = []
     sliding = false             // squatting down on a slope
+    owners: Homeowner[] = []
+    junk: Junk[] = []           // what they threw
+    safe = 0                    // seconds when nothing can hit him
     bareHead = false            // his hat is flying around (see quest.ts)
     hat = false                 // his hat is open as a parachute
     umbrella = 0                // seconds of umbrella left
@@ -258,6 +286,8 @@ class Run {
             } else if (Math.random() < 0.75) this.addChimney(r, between(0.46, 0.57), m)
             else if (m > 30) r.drifts.push(r.x + w * between(0.4, 0.52))
         }
+        if (m > 70 && r.snow != Snow.Loose && (!this.sleigh || this.sleigh.x < r.x) && Math.random() < 0.3)
+            this.owners.push(new Homeowner(r.x + w * 0.84, r))
         if (Math.random() < 0.6) {
             const high = Math.min(last.y1, y0)
             for (let i = 0; i < 3; i++)
@@ -362,6 +392,7 @@ class Run {
         this.time += dt
         if (this.indoors(dt)) return
         this.wait -= dt
+        this.safe -= dt
         this.ledge -= dt
         this.wantJump -= dt
         this.rush = Math.max(0, this.rush - dt)
@@ -372,6 +403,8 @@ class Run {
         this.board(dt, m)
         if (this.riding()) this.ride(dt, m)
         else this.moveSanta(dt, m)
+        this.moveOwners(dt, [this])
+        this.meetOwners()
         this.moveRoofs(dt)
         this.gifts = this.gifts.filter(g => this.moveGift(g, dt))
         this.treats = this.treats.filter(t => this.keepTreat(t))
@@ -452,6 +485,98 @@ class Run {
         this.hat = false
         this.gustTimer = Math.min(this.gustTimer, 3)    // something to fly in
         this.tell("UMBRELLA! HOLD A IN WIND")
+    }
+
+    // ------------------------------------------------------------ homeowners
+    // The world's part: climbing and throwing
+    protected moveOwners(dt: number, santas: Run[]) {
+        const left = this.camera()
+        for (const o of this.owners) {
+            let target = santas[0]
+            for (const s of santas) if (Math.abs(s.x - o.x) < Math.abs(target.x - o.x)) target = s
+            const dx = target.x - o.x
+            o.out = clamp(o.out + (o.angry ? 1.2 : -1.6) * dt, 0, 1)
+            if (o.happy) continue
+            if (!o.angry) {
+                const near = Math.abs(dx) < 130 && o.x > left - 5 && o.x < left + 165
+                if (near && o.out <= 0 && !target.riding()) o.clock -= dt
+                if (o.clock > 0) continue
+                o.angry = true
+                o.left = Math.randomRange(2, 3)
+                o.clock = 0.35
+                this.once("HEY! GET OFF MY ROOF!")
+                this.play(Sound.Hey)
+                continue
+            }
+            o.face = dx < 0 ? -1 : 1
+            if (o.out < 1) continue
+            o.clock -= dt
+            if (o.clock > 0) continue
+            if (o.left <= 0 || Math.abs(dx) > 150) {
+                o.angry = false
+                o.clock = OWNER_WAIT[this.hard] * between(0.6, 1.4)
+                continue
+            }
+            // high and slow, to about where Santa is going
+            o.left--
+            o.clock = 0.9
+            const aim = clamp((dx + target.vx * 0.75) / 0.85, -125, 125)
+            this.junk.push(new Junk(o.x + o.face * 5, o.feet() - 14, aim, Math.randomRange(0, 2)))
+            this.play(Sound.Throw)
+        }
+        for (const j of this.junk) {
+            j.age += dt
+            j.vy += THROWN_FALL * dt
+            j.x += j.vx * dt
+            j.y += j.vy * dt
+        }
+        this.junk = this.junk.filter(j => {
+            if (j.y > 130) return false
+            for (const r of this.roofs) if (j.vy > 0 && j.x > r.x && j.x < r.end() && j.y > r.top(j.x) && j.y < r.top(j.x) + 12) {
+                for (let i = 0; i < 3; i++) this.dust(j.x, j.y, 1)
+                return false
+            }
+            return true
+        })
+        this.owners = this.owners.filter(o => this.quest || o.x > left - 40)
+    }
+
+    // This Santa's part: getting hit, and jumping on their heads
+    protected meetOwners() {
+        if (this.riding()) return
+        for (const o of this.owners) {
+            const head = o.feet() - OWNER_TALL
+            if (o.out < 0.6 || !o.angry || this.vy < 20 || Math.abs(this.x - o.x) > 8 || this.y < head || this.y > head + 9) continue
+            this.vy = -140
+            this.on = null
+            this.ledge = 0
+            this.rising = false
+            this.sendDown(o)
+        }
+        if (this.safe > 0) return
+        for (const j of this.junk) if (Math.abs(j.x - this.x) < 7 && j.y > this.y - 15 && j.y < this.y + 2) {
+            const it = j
+            this.junk = this.junk.filter(k => k != it)
+            this.hitByJunk(j.x)
+            return
+        }
+    }
+
+    protected sendDown(o: Homeowner) {
+        o.angry = false
+        o.clock = OWNER_WAIT[this.hard] * 1.5
+        this.play(Sound.Stomp)
+        for (let i = 0; i < 6; i++) this.dust(o.x, o.feet() - 12, i % 2 ? 9 : 1)
+    }
+
+    // He stumbles and drops some cookies. It never spoils a jump.
+    protected hitByJunk(fromX: number) {
+        this.safe = 1.2
+        if (this.rush > 0) return
+        this.cookies = Math.max(0, this.cookies - 2)
+        if (this.on) this.vx *= 0.35
+        this.play(Sound.Hurt)
+        for (let i = 0; i < 5; i++) this.dust(this.x, this.y - 10, i % 2 ? 13 : 1)
     }
 
     // ------------------------------------------------------------ sleigh
@@ -656,10 +781,12 @@ class Run {
             }
         }
         if (floor) {
+            if (!on && this.vy > 120) this.play(Sound.Land)
             if (!on && this.vy > 50) for (let i = 0; i < 4; i++) this.dust(this.x, floorY, 1)
             this.y = floorY
             this.vy = 0
             if (hot) {
+                this.play(Sound.Burn)
                 for (let i = 0; i < 12; i++) this.dust(this.x, floorY, i % 2 ? 5 : 14)
                 this.burn()
             }
@@ -700,6 +827,16 @@ class Run {
         g.vy += 375 * dt
         g.x += g.vx * dt
         g.y += g.vy * dt
+        for (const o of this.owners) if (o.out > 0.5 && !o.happy && Math.abs(g.x - o.x) < 8 && g.y > o.feet() - OWNER_TALL && g.y < o.feet()) {
+            // nobody stays angry with a present
+            o.happy = true
+            o.angry = false
+            this.eat(2)
+            this.play(Sound.Deliver)
+            this.tell("MERRY CHRISTMAS!")
+            for (let i = 0; i < 8; i++) this.dust(o.x, o.feet() - 14, i % 2 ? 5 : 2)
+            return false
+        }
         for (const r of this.roofs) {
             for (const c of r.chimneys) {
                 const top = c.y + r.sink

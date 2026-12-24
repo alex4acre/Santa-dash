@@ -14,6 +14,8 @@
         "duo.ts",
         "parlor.ts",
         "draw.ts",
+        "songs.ts",
+        "sounds.ts",
         "main.ts",
         "README.md"
     ],

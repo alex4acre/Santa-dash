@@ -71,7 +71,6 @@ class Quest extends Run {
     maxMilk = 0
     mate: Quest = null          // the other Santa in co-op
     dazed = 0
-    safe = 0
     fuel = 0
     won = false
     foes: Foe[] = []
@@ -118,6 +117,8 @@ class Quest extends Run {
         this.treats = o.treats
         this.foes = o.foes
         this.canes = o.canes
+        this.owners = o.owners
+        this.junk = o.junk
         this.geese = o.geese
         this.tangles = o.tangles
         this.gusts = o.gusts
@@ -190,6 +191,7 @@ class Quest extends Run {
         }
         else if (c == "d") r.drifts.push(x)
         else if (c == "g") this.foes.push(new Foe(x, r, Kind.Grump))
+        else if (c == "o") this.owners.push(new Homeowner(x, r))
         else if (c == "b") this.foes.push(new Foe(x, r, Kind.BigGrump))
         else if (c == "n") this.foes.push(new Foe(x, r, Kind.Nutcracker))
         else if (c == "r") this.foes.push(new Foe(x, r, Kind.Rat))
@@ -244,6 +246,7 @@ class Quest extends Run {
         if (this.indoors(dt)) return
         this.nag -= dt
         if (this.level.windy) this.blow(dt, 0)
+        this.moveOwners(dt, this.santas())
         this.moveSleigh(dt)
         this.bringSleighBack(dt)
 
@@ -303,6 +306,7 @@ class Quest extends Run {
         this.moveHat(dt)
         for (const g of this.foes) this.touchFoe(g)
         this.canes = this.canes.filter(c => !this.touchCane(c))
+        this.meetOwners()
         if (this.y > 140) this.climbBack()
         this.checkFlag()
     }
@@ -328,6 +332,8 @@ class Quest extends Run {
         this.vx = this.x < fromX ? -45 : 45
         this.vy = -70
     }
+
+    protected hitByJunk(fromX: number) { this.hurt(fromX) }
 
     protected burn() {
         this.hurt(this.x + this.face)
@@ -391,6 +397,7 @@ class Quest extends Run {
             if (far < go + 7) {
                 this.thrown = null
                 this.bareHead = false
+                this.play(Sound.Catch)
                 return
             }
             h.x += dx / far * go
@@ -402,6 +409,12 @@ class Quest extends Run {
             this.strike(g, 1)
             h.age = Math.max(h.age, HAT_OUT)
         }
+        for (const o of this.owners) {
+            if (!o.angry || o.out < 0.6 || Math.abs(o.x - h.x) > 10 || h.y < o.feet() - OWNER_TALL - 4 || h.y > o.feet()) continue
+            this.sendDown(o)
+            h.age = Math.max(h.age, HAT_OUT)
+        }
+        this.junk = this.junk.filter(j => Math.abs(j.x - h.x) > 9 || Math.abs(j.y - h.y) > 9)
         // it knocks candy canes and nuts away
         this.canes = this.canes.filter(c => {
             if (Math.abs(c.x - h.x) > 8 || Math.abs(c.y - h.y) > 8) return true
@@ -443,6 +456,7 @@ class Quest extends Run {
         g.throwing -= dt
         if (g.throwing <= 0 && g.hurt <= 0) {
             g.throwing = THROW_WAIT[this.hard] * (g.big ? 0.74 : 1)
+            this.play(nuts ? Sound.Crack : Sound.Throw)
             if (nuts) this.canes.push(new Cane(g.x + g.face * 6, g.y - 6, g.face * NUT_SPEED, 0, g.home))
             else this.canes.push(new Cane(g.x, g.y - 8, g.face * 105, -g.face * 105))
         }

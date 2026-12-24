@@ -301,6 +301,20 @@ namespace Draw {
         }
     }
 
+    // His ladder leans on the front of the house, and shakes as he climbs.
+    function homeowner(t: Image, o: Homeowner, cam: number) {
+        const x = Math.round(o.x - cam)
+        if (x < -12 || x > 172) return
+        const top = Math.round(o.home.top(o.x)) - 5
+        const shake = o.angry && o.out < 1 ? Math.floor(o.out * 24) % 2 : 0
+        t.fillRect(x - 5 + shake, top, 2, 125 - top, 13)
+        t.fillRect(x + 4 + shake, top, 2, 125 - top, 13)
+        for (let y = top + 3; y < 120; y += 5) t.fillRect(x - 3 + shake, y, 7, 1, 14)
+        if (o.out <= 0) return
+        const throwing = o.angry && o.out >= 1 && o.clock < 0.4 ? 1 : 0
+        t.drawTransparentImage((o.face < 0 ? Art.OWNER : Art.OWNER_RIGHT)[throwing], x - 5, Math.round(o.feet()) - OWNER_TALL)
+    }
+
     function outside(t: Image, run: Run, cam: number, who: number) {
         t.drawImage(sky, 0, 0)
         houses(t, cam, 0.14, 30, 84, 10, false)
@@ -309,6 +323,11 @@ namespace Draw {
         for (const c of run.treats) {
             const p = c.food == Food.Milk ? Art.MILK : c.food == Food.Carrot ? Art.CARROT : c.food == Food.Umbrella ? Art.UMBRELLA : Art.COOKIE
             t.drawTransparentImage(p, Math.round(c.x - cam) - (p.width >> 1), Math.round(c.y + Math.sin(run.time * 4 + c.x)) - 3)
+        }
+        for (const o of run.owners) homeowner(t, o, cam)
+        for (const j of run.junk) {
+            const p = Art.JUNK[j.kind]
+            t.drawTransparentImage(Math.floor(j.age * 9) % 2 ? p : Art.mirror(p), Math.round(j.x - cam) - (p.width >> 1), Math.round(j.y) - (p.height >> 1))
         }
         const duo = run.duo ? run as Duo : null
         if (duo) for (const g of duo.second.gifts) t.drawTransparentImage(Art.GIFT, Math.round(g.x - cam) - 2, Math.round(g.y) - 4)
@@ -324,7 +343,7 @@ namespace Draw {
                 if (all[i].safe <= 0 || Math.floor(run.time * 12) % 2) santa(t, all[i], cam, i)
                 daze(t, all[i], cam)
             }
-        } else santa(t, run, cam, who)
+        } else if (run.safe <= 0 || Math.floor(run.time * 12) % 2) santa(t, run, cam, who)
         sleigh(t, run, cam)
     }
 
@@ -420,7 +439,7 @@ namespace Draw {
                 t.fillCircle(x, y - 26, 6, i ? 7 : 2)
                 t.fillRect(x - 3, y - 29, 2, 2, 1)
             }
-            santa(t, s, cam, i)
+            if (s.safe <= 0 || Math.floor(d.time * 12) % 2) santa(t, s, cam, i)
         }
     }
 

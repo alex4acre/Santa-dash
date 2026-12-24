@@ -46,7 +46,7 @@ function newRun() {
     else if (mode == Mode.Duo) r = new Duo(hard)
     r.say = Draw.say
     r.puff = Draw.puff
-    r.sound = playSound
+    r.sound = Sounds.play
     return r
 }
 
@@ -57,45 +57,14 @@ function show(next: Screen) {
 // Santa was probably mid-jump, so ignore A for a moment on a new screen.
 function settled() { return game.runtime() - shownAt > 700 }
 
-function playSound(s: Sound) {
-    if (s == Sound.Jump) blip(WaveShape.Square, 260, 520, 120)
-    else if (s == Sound.Drop) blip(WaveShape.Triangle, 420, 260, 100)
-    else if (s == Sound.Deliver) blip(WaveShape.Square, 660, 1320, 220)
-    else if (s == Sound.Miss) blip(WaveShape.Sawtooth, 180, 80, 200)
-    else if (s == Sound.Eat) blip(WaveShape.Triangle, 780, 1100, 80)
-    else if (s == Sound.Rush) blip(WaveShape.Square, 300, 1400, 400)
-    else if (s == Sound.Sleigh) blip(WaveShape.Triangle, 1300, 2000, 350)
-    else if (s == Sound.Hurt) blip(WaveShape.Sawtooth, 400, 90, 300)
-    else if (s == Sound.Woof) {
-        blip(WaveShape.Sawtooth, 420, 130, 140)
-        control.runInParallel(() => {
-            pause(190)
-            blip(WaveShape.Sawtooth, 460, 120, 160)
-        })
-    } else if (s == Sound.Magic) blip(WaveShape.Sine, 900, 2400, 500)
-    else if (s == Sound.Throw) blip(WaveShape.Triangle, 500, 900, 180)
-    else if (s == Sound.Slide) blip(WaveShape.Noise, 1200, 500, 350)
-    else if (s == Sound.Wind) blip(WaveShape.Noise, 200, 900, 900)
-    else if (s == Sound.Stomp) blip(WaveShape.Square, 200, 500, 120)
-    else blip(WaveShape.Noise, 300, 100, 400)
-}
-
-function blip(wave: WaveShape, from: number, to: number, ms: number) {
-    music.play(music.createSoundEffect(wave, from, to, 120, 0, ms,
-        SoundExpressionEffect.None, InterpolationCurve.Linear), music.PlaybackMode.InBackground)
-}
-
 function startLife() {
     run = newRun()
     Draw.clear()
     show(Screen.Playing)
-    music.setVolume(90)
-    music.play(music.stringPlayable("E E E - E E E - E G C D E - - - F F F F F E E E D D E D - G - - ", 220),
-        music.PlaybackMode.LoopingInBackground)
 }
 
 function endLevel(won: boolean) {
-    playSound(won ? Sound.Rush : Sound.Miss)
+    Sounds.over(won)
     if (!won) show(Screen.Failed)
     else if (level == LEVELS.length - 1) show(Screen.Finished)
     else {
@@ -113,17 +82,16 @@ function showLevel(n: number) {
 }
 
 function endLife() {
-    music.stopAllSounds()
     if (questing()) {
         endLevel((run as Quest).won)
         return
     }
     if (mode == Mode.Duo) {
-        playSound(Sound.Rush)
+        Sounds.over(true)
         show(Screen.DuoOver)
         return
     }
-    playSound(Sound.Miss)
+    Sounds.over(false)
     best[who] = Math.max(best[who], run.metres())
     const score = Math.max(best[0], best[1])
     if (score > record()) settings.writeNumber("best" + hard, score)
@@ -141,6 +109,7 @@ function endLife() {
     if (lives[who] > 0) show(Screen.Ready)
     else {
         info.saveHighScore()
+        Sounds.over(true)
         show(Screen.Results)
     }
 }
@@ -166,7 +135,7 @@ function pressA(p: number) {
     } else if (at == Screen.Join) {
         if (game.runtime() - shownAt < 200) return
         joined[p] = true
-        playSound(Sound.Eat)
+        Sounds.play(Sound.Eat)
         if (!joined[0] || !joined[1]) return
         if (mode == Mode.Coop) showLevel(reached)
         else startLife()
@@ -209,10 +178,15 @@ listen(1, controller.player2)
 
 // Left and right pick the kind of game, or a level that is already unlocked.
 function choose(by: number) {
-    if (at == Screen.Title) mode = (mode + by + 5) % 5
+    if (at == Screen.Title) {
+        mode = (mode + by + 5) % 5
+        Sounds.click()
+    }
     else if (at == Screen.Level) {
         const next = clamp(level + by, 0, reached)
-        if (next != level) showLevel(next)
+        if (next == level) return
+        Sounds.click()
+        showLevel(next)
     }
 }
 
@@ -221,6 +195,24 @@ function harder(by: number) {
     if (at != Screen.Title) return
     hard = clamp(hard + by, 0, 2)
     settings.writeNumber("hard", hard)
+    Sounds.click()
+}
+
+// The music for each campaign level, and for each part of the game
+const TUNES = [Songs.WeWishYou, Songs.JingleBells, Songs.DeckTheHalls, Songs.WeWishYou, Songs.JingleBells,
+    Songs.DeckTheHalls, Songs.SugarPlum, Songs.WeWishYou, Songs.SugarPlum, Songs.JingleBells]
+
+function song(): Song {
+    if (at == Screen.Playing) {
+        if (run.house) return Songs.SilentNight
+        if (!run.quest) return Songs.JingleBells
+        for (const f of (run as Quest).foes) if (f.big && Math.abs(f.x - run.x) < 170) return Songs.CarolOfTheBells
+        return TUNES[level % TUNES.length]
+    }
+    // the short tune for winning or losing is on
+    if (at == Screen.Cleared || at == Screen.Failed || at == Screen.Finished || at == Screen.DuoOver
+        || at == Screen.Results || at == Screen.Ready && lastEnding) return null
+    return Songs.DeckTheHalls
 }
 
 function across(c: controller.Controller) { return (c.right.isPressed() ? 1 : 0) - (c.left.isPressed() ? 1 : 0) }
@@ -232,6 +224,7 @@ game.onUpdate(() => {
     const dt = Math.min(0.05, (now - lastTime) / 1000)
     lastTime = now
     Draw.tick(dt)
+    Sounds.background(song())
     if (at != Screen.Playing) {
         run.time += dt          // keep the snow falling behind the menus
         return

@@ -32,6 +32,13 @@ quicker grumps.
 - **The umbrella** lasts 25 seconds. Hold A on the way down to glide. In a gust it
   lifts you up, and you can fly around until the wind has passed.
 
+## Angry homeowners
+
+Some houses have a ladder. Now and then the owner climbs up in his pajamas and throws
+slippers, pans and alarm clocks. In the campaign a hit costs milk. Everywhere else you
+stumble and drop two cookies. Jump on his head, or hit him with Santa's hat, to send
+him down for a while. Drop a present on him and he goes back to bed for good.
+
 ## Bonus rooms
 
 Some chimneys are secret ways in, and nothing shows which. Stand on one, hold
@@ -115,6 +122,8 @@ In MakeCode Arcade choose Import, then Your GitHub Repo.
   draws them.
 - `duo.ts` has the rules for two Santas at once.
 - `quest.ts` has the extra rules of the campaign.
+- `songs.ts` has the Christmas music, written as notes you can change, and
+  `sounds.ts` has the sound effects.
 - `draw.ts` draws the screen, `art.ts` has the pictures, and the colors are the
   `palette` in `pxt.json`.
 - `main.ts` has the buttons, menus, lives and sounds.
