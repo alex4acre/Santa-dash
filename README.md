@@ -13,6 +13,20 @@ play the campaign and deliver presents to a whole town.
 | Up / down | Fly the sleigh, in the campaign |
 | Hold down on a chimney | Go inside, if it is a secret one |
 
+On the title, left and right pick the game and up and down pick **easy, normal or
+hard**. Harder means a faster blizzard, more and stronger wind, less milk and
+quicker grumps.
+
+## Wind, the hat and the umbrella
+
+- **Gusts** blow in from the left or the right, as tall as the screen, so you
+  can't jump over them. Arrows at the edge warn you. Against the wind you are slow
+  and your jumps are short. With it you run faster and jump farther.
+- **Santa's hat** is a parachute. Press A again on the way down and keep holding.
+  It works for about a second in each jump.
+- **The umbrella** lasts 25 seconds. Hold A on the way down to glide. In a gust it
+  lifts you up, and you can fly around until the wind has passed.
+
 ## Bonus rooms
 
 Some chimneys are secret ways in, and nothing shows which. Stand on one, hold
@@ -43,9 +57,9 @@ outside.
   over after every one. The farthest single run wins. The blizzard keeps speeding
   up until nobody can outrun it.
 
-## Duo: two Santas at once
+## 2P race: two Santas at once
 
-Choose **DUO** on the title. It needs two controllers, and both players press A
+Choose **2P RACE** on the title. It needs two controllers, and both players press A
 to join.
 
 - You run on the same roofs, and the blizzard follows whoever is in front.
@@ -54,7 +68,14 @@ to join.
 - Land on the other Santa's head to bounce off and slow him down.
 - The last Santa standing wins. There is no sleigh and there are no bonus rooms.
 
-In every other game, either controller works.
+In 1P, 2P take turns and the campaign, either controller works.
+
+## 2P co-op
+
+The campaign with two Santas, for two controllers. You share the milk, the cookies
+and the presents to deliver, and you have to stay on one screen. When one of you
+lands on the sleigh you both ride: that one steers and both can drop presents. The
+bonus rooms are closed, because they only have room for one.
 
 ## Campaign
 

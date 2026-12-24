@@ -106,6 +106,28 @@ namespace Art {
         e e e . . . .
         e . . . . . .
     `
+    export const UMBRELLA = img`
+        . . . . . . . 2 . . . . . . .
+        . . . . 2 2 1 1 1 2 2 . . . .
+        . . 2 2 2 1 1 1 1 1 2 2 2 . .
+        . 2 2 2 2 1 1 1 1 1 2 2 2 2 .
+        2 2 2 2 1 1 1 1 1 1 1 2 2 2 2
+        2 . 2 . 1 . . e . . 1 . 2 . 2
+        . . . . . . . e . . . . . . .
+        . . . . . . . e . . . . . . .
+        . . . . . . . e . . . . . . .
+    `
+    // Santa's hat, open as a parachute
+    export const HAT = img`
+        . . . . . . . 1 1 . . . . . .
+        . . . . 2 2 2 1 1 2 2 . . . .
+        . . 2 2 2 2 2 2 2 2 2 2 2 . .
+        . 2 2 2 2 2 2 2 2 2 2 2 2 2 .
+        1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+        . 1 . . . . . . . . . . . 1 .
+        . . 1 . . . . . . . . . 1 . .
+        . . . 1 . . . . . . . 1 . . .
+    `
     export const CANE = img`
         . 1 2 1 .
         2 . . . 2
@@ -270,6 +292,8 @@ namespace Art {
         q.flipX()
         return q
     }
+    export const HAT_GREEN = HAT.clone()
+    HAT_GREEN.replace(2, 7)
     export const SLEIGH_LEFT = mirror(SLEIGH)
     export const REINDEER_LEFT = REINDEER.map(mirror)
     export const GOOSE_RIGHT = GOOSE.map(mirror)

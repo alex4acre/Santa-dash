@@ -2,7 +2,9 @@
 // enough presents and reach the flag before his milk runs out.
 // quest.ts adds to the rules in run.ts, and the houses are in levels.ts.
 
-const MILK = 4                  // hits Santa can take
+const MILK = [6, 4, 3]          // hits Santa can take on easy, normal and hard
+const CO_OP_MILK = 2            // extra glasses for two Santas, who share them
+const THROW_WAIT = [3, 2.3, 1.7]    // seconds between candy canes
 const QUEST_SPEED = 76
 const SPACING = 62              // between things on a roof
 const FUEL = 9                  // seconds of flying on a full tank of carrots
@@ -41,7 +43,9 @@ class Goose {
 class Tangle { constructor(public x: number, public y: number) { } }
 
 class Quest extends Run {
-    milk = MILK
+    milk = 0
+    maxMilk = 0
+    mate: Quest = null          // the other Santa in co-op
     dazed = 0
     safe = 0
     fuel = 0
@@ -62,13 +66,55 @@ class Quest extends Run {
     private gooseTimer = 0
     private nag = 0
 
-    constructor(public level: Level) {
-        super(false, true)
+    // Two Santas can play a level together. The first one also runs the world: the
+    // grumps, the wind and the camera. leader is only given for the second one.
+    constructor(public level: Level, hard = 1, public coop = false, leader: Quest = null) {
+        super(false, true, false, hard)
         this.storm = -9999
-        this.build()
+        if (leader) {
+            this.mate = leader
+            this.share(leader)
+        } else {
+            this.maxMilk = MILK[hard] + (coop ? CO_OP_MILK : 0)
+            this.milk = this.maxMilk
+            this.build()
+        }
         this.firm = this.roofs[0]
-        this.x = 14
-        this.y = this.roofs[0].top(14)
+        this.x = leader ? 32 : 14
+        this.y = this.roofs[0].top(this.x)
+        if (coop && !leader) this.mate = new Quest(level, hard, true, this)
+    }
+
+    santas(): Quest[] { return this.mate ? [this, this.mate] : [this] }
+
+    // Copies everything two Santas have in common.
+    private share(o: Quest) {
+        this.roofs = o.roofs
+        this.treats = o.treats
+        this.grumps = o.grumps
+        this.canes = o.canes
+        this.geese = o.geese
+        this.tangles = o.tangles
+        this.gusts = o.gusts
+        this.gustTimer = o.gustTimer
+        this.sleigh = o.sleigh
+        this.stableTimer = o.stableTimer
+        this.gooseTimer = o.gooseTimer
+        this.fuel = o.fuel
+        this.nag = o.nag
+        this.milk = o.milk
+        this.maxMilk = o.maxMilk
+        this.cookies = o.cookies
+        this.delivered = o.delivered
+        this.goal = o.goal
+        this.view = o.view
+        this.time = o.time
+        this.ending = o.ending
+        this.won = o.won
+        this.told = o.told
+        this.say = o.say
+        this.sound = o.sound
+        this.puff = o.puff
     }
 
     camera() { return this.house ? this.house.view : this.view }
@@ -104,7 +150,8 @@ class Quest extends Run {
         const y = r.top(x)
         if (c == "c" || c == "f" || c == "h" || c == "p") {
             const made = new Chimney(x, y - 10, c == "f", (x * 0.013) % 2)
-            if (c == "h") made.inside = Indoors.Cozy
+            if (this.coop) made.inside = Indoors.No     // no room for two in there
+            else if (c == "h") made.inside = Indoors.Cozy
             else if (c == "p") made.inside = Indoors.Dog
             r.chimneys.push(made)
             this.chimneyCount++
@@ -113,6 +160,7 @@ class Quest extends Run {
         else if (c == "g" || c == "b") this.grumps.push(new Grump(x, r, c == "b"))
         else if (c == "l") this.tangles.push(new Tangle(x, y))
         else if (c == "m") this.treats.push(new Treat(x, y - 14, Food.Milk))
+        else if (c == "u") this.treats.push(new Treat(x, y - 14, Food.Umbrella))
         else if (c == "k") for (let i = -1; i < 2; i++) this.treats.push(new Treat(x + i * 12, y - (i ? 20 : 25), Food.Cookie))
         else if (c == "s") {
             this.stable = new Sleigh(x, y - 23)
@@ -144,38 +192,64 @@ class Quest extends Run {
         this.time += dt
         if (this.dazed > 0) this.climb = 0      // too dizzy for a chimney
         if (this.indoors(dt)) return
+        this.nag -= dt
+        if (this.level.windy) this.blow(dt, 0)
+        this.moveSleigh(dt)
+        this.bringSleighBack(dt)
+
+        this.act(dt)
+        if (this.mate) {
+            this.mate.share(this)
+            this.mate.act(dt)
+            this.share(this.mate)
+        }
+        if (this.ending) return
+
+        for (const g of this.grumps) this.moveGrump(g, dt)
+        this.grumps = this.grumps.filter(g => g.hits > 0)
+        for (const c of this.canes) {
+            c.age += dt
+            c.vx += c.pull * dt
+            c.x += c.vx * dt
+        }
+        this.canes = this.canes.filter(c => c.age < 2)
+        this.moveGeese(dt)
+
+        // look a little ahead of one Santa, or between two
+        const middle = this.mate ? (this.x + this.mate.x) / 2 : this.x + this.face * 22
+        const ahead = clamp(middle - 80, 0, this.roofs[this.roofs.length - 1].end() - 160)
+        this.view += (ahead - this.view) * Math.min(1, (this.mate ? 8 : 4) * dt)
+    }
+
+    // One tick of this Santa only
+    private act(dt: number) {
+        if (this.ending) return
         this.wait -= dt
         this.ledge -= dt
         this.wantJump -= dt
-        this.nag -= dt
         this.safe -= dt
         this.dazed -= dt
         this.rush = Math.max(0, this.rush - dt)
         if (this.dazed > 0 || this.caught) this.dir = 0
 
-        this.moveSleigh(dt, 0)
-        this.bringSleighBack(dt)
+        this.board(dt, 0)
         if (this.riding()) this.ride(dt, 0)
         else {
             if (this.caught) this.vx = 0
             this.moveSanta(dt, 0)
         }
         this.x = clamp(this.x, 6, this.roofs[this.roofs.length - 1].end() - 6)
+        // two Santas have to stay on one screen
+        if (this.mate) this.x = clamp(this.x, this.view + 6, this.view + 154)
         if (this.on) this.firm = this.on
 
         this.gifts = this.gifts.filter(g => this.moveGift(g, dt) && !this.bonk(g))
         this.treats = this.treats.filter(t => this.keepTreat(t))
         this.checkTangles()
-        for (const g of this.grumps) this.moveGrump(g, dt)
-        this.grumps = this.grumps.filter(g => g.hits > 0)
-        this.canes = this.canes.filter(c => this.moveCane(c, dt))
-        this.moveGeese(dt)
-
+        for (const g of this.grumps) this.touchGrump(g)
+        this.canes = this.canes.filter(c => !this.touchCane(c))
         if (this.y > 140) this.climbBack()
         this.checkFlag()
-
-        const ahead = clamp(this.x - 80 + this.face * 22, 0, this.roofs[this.roofs.length - 1].end() - 160)
-        this.view += (ahead - this.view) * Math.min(1, 4 * dt)
     }
 
     // ------------------------------------------------------------ getting hurt
@@ -191,6 +265,8 @@ class Quest extends Run {
             return
         }
         this.dazed = DAZE
+        this.hat = false
+        this.holdJump = false
         this.on = null
         this.ledge = 0
         this.wantJump = 0
@@ -210,9 +286,13 @@ class Quest extends Run {
 
     // He fell between the houses: back to the last roof, one glass poorer.
     private climbBack() {
-        const r = this.firm
+        let r = this.firm
+        // in co-op his roof may be off the screen by now, so take one that isn't
+        const seen = (o: Roof) => o.end() - 16 > this.view + 8 && o.x + 16 < this.view + 152
+        if (this.mate && !seen(r)) for (const o of this.roofs) if (seen(o)) r = o
         this.safe = 0
         this.hurt(this.x)
+        if (this.mate) this.x = clamp(this.x, this.view + 8, this.view + 152)
         this.x = clamp(this.x, r.x + 16, r.end() - 16)
         this.y = r.top(this.x)
         this.vx = 0
@@ -236,8 +316,11 @@ class Quest extends Run {
 
     // ------------------------------------------------------------ grumps
     private moveGrump(g: Grump, dt: number) {
-        const dx = this.x - g.x
-        const dy = this.y - g.y
+        // he goes for whoever is closest
+        let target: Quest = this
+        for (const s of this.santas()) if (Math.abs(s.x - g.x) < Math.abs(target.x - g.x)) target = s
+        const dx = target.x - g.x
+        const dy = target.y - g.y
         const near = Math.abs(dx) < 95 && Math.abs(dy) < 45
         const ground = g.home.top(g.x)
         g.hurt -= dt
@@ -246,7 +329,7 @@ class Quest extends Run {
             this.once(g.big ? "BUMP HIS HEAD 3 TIMES!" : "A GRUMP! JUMP ON HIM")
             g.throwing -= dt
             if (g.throwing <= 0 && g.hurt <= 0) {
-                g.throwing = g.big ? 1.7 : 2.3
+                g.throwing = THROW_WAIT[this.hard] * (g.big ? 0.74 : 1)
                 this.canes.push(new Cane(g.x, g.y - 8, g.face * 105, -g.face * 105))
             }
             if (g.big) {
@@ -261,7 +344,11 @@ class Quest extends Run {
         g.vy += GRAVITY * dt
         g.y = Math.min(ground, g.y + g.vy * dt)
         if (g.y >= ground) g.vy = 0
+    }
 
+    private touchGrump(g: Grump) {
+        if (g.hits <= 0) return
+        const dx = this.x - g.x
         const top = g.y - g.height()
         if (this.riding() || Math.abs(dx) > g.reach() || this.y < top || this.y - 14 > g.y) return
         if (this.vy > 20 && this.y < top + 9) {
@@ -293,22 +380,24 @@ class Quest extends Run {
         return false
     }
 
-    private moveCane(c: Cane, dt: number): boolean {
-        c.age += dt
-        c.vx += c.pull * dt
-        c.x += c.vx * dt
-        if (!this.riding() && Math.abs(c.x - this.x) < 7 && c.y > this.y - 15 && c.y < this.y + 2 && this.safe <= 0) {
-            this.hurt(c.x)
-            return false
-        }
-        return c.age < 2
+    private touchCane(c: Cane): boolean {
+        if (this.riding() || this.safe > 0) return false
+        if (Math.abs(c.x - this.x) >= 7 || c.y <= this.y - 15 || c.y >= this.y + 2) return false
+        this.hurt(c.x)
+        return true
     }
 
     // ------------------------------------------------------------ flying
     protected takeOff(m: number) {
         this.fuel = FUEL
         this.gooseTimer = 2.5
-        this.caught = null
+        for (const s of this.santas()) {
+            // the other Santa comes along, wherever he is
+            s.caught = null
+            s.on = null
+            s.hat = false
+            s.dazed = 0
+        }
         this.tell("FLY! GRAB CARROTS")
         const end = this.roofs[this.roofs.length - 1].end()
         for (let x = this.x + 130, i = 0; x < end - 40; x += 150, i++)
@@ -317,6 +406,14 @@ class Quest extends Run {
 
     protected ride(dt: number, m: number) {
         const s = this.sleigh
+        if (s.pilot != this) {
+            // the passenger drops presents
+            this.face = s.pilot.face
+            this.x = s.pilot.x - this.face * 9
+            this.y = s.pilot.y
+            this.vx = s.pilot.vx
+            return
+        }
         this.fuel -= dt
         if (this.dir) this.face = this.dir
         this.vx += clamp(this.dir * 112 - this.vx, -260 * dt, 260 * dt)
@@ -336,11 +433,14 @@ class Quest extends Run {
         const hop = this.wantJump > 0
         if (!hop && (this.fuel > 0 || !over && this.fuel > -1.5)) return
         s.flight = Flight.Leaving
-        this.vy = hop ? -90 : 0
-        this.vx = clamp(this.vx, -QUEST_SPEED, QUEST_SPEED)
-        this.wantJump = 0
-        this.airJump = true
-        this.safe = Math.max(this.safe, 0.8)
+        const vx = clamp(this.vx, -QUEST_SPEED, QUEST_SPEED)
+        for (const who of this.santas()) {
+            who.vy = hop ? -90 : 0
+            who.vx = vx
+            who.wantJump = 0
+            who.airJump = true
+            who.safe = Math.max(who.safe, 0.8)
+        }
         this.stableTimer = 4
         this.treats = this.treats.filter(t => t.food != Food.Carrot)
         this.geese = []
@@ -382,7 +482,8 @@ class Quest extends Run {
     // ------------------------------------------------------------ treats and the flag
     gobble(food: Food) {
         if (food == Food.Cookie) this.eat(1)
-        else if (food == Food.Milk) this.milk = Math.min(MILK, this.milk + 2)
+        else if (food == Food.Milk) this.milk = Math.min(this.maxMilk, this.milk + 2)
+        else if (food == Food.Umbrella) this.openUmbrella()
         else this.fuel = Math.min(FUEL, this.fuel + 4)
     }
 

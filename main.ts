@@ -3,6 +3,7 @@
 //   left / right  run          A     jump, hold to go higher
 //   B             drop         down  sugar rush, when the cookie bar is full
 //   up / down     fly the sleigh in the campaign, where A hops off
+//   A again on the way down opens Santa's hat as a parachute
 //   Two Santas at once need two controllers; otherwise either one will do.
 //   hold down     on a secret chimney: go inside. In there, down is for
 //                 tiptoeing and up climbs out of the fireplace
@@ -15,12 +16,17 @@
 const LIVES = 3
 
 enum Screen { Title, Join, DuoOver, Ready, Playing, Results, Level, Cleared, Failed, Finished }
-enum Mode { One, Two, Duo, Campaign }
+enum Mode { One, Two, Duo, Campaign, Coop }
+const HARDNESS = ["EASY", "NORMAL", "HARD"]
 let at = Screen.Title
 let mode = Mode.One
 let level = 0                   // the campaign level being played
 let reached = 0                 // the farthest one unlocked, remembered between games
 if (settings.exists("level")) reached = Math.min(settings.readNumber("level"), LEVELS.length - 1)
+let hard = 1                    // 0 easy, 1 normal, 2 hard, remembered too
+if (settings.exists("hard")) hard = clamp(settings.readNumber("hard"), 0, 2)
+// the farthest run on each hardness. Older versions kept only one.
+if (!settings.exists("best1") && info.highScore()) settings.writeNumber("best1", info.highScore())
 let who = 0                     // whose turn: 0 or 1
 let lives = [0, 0]              // lives left, counting the one being played
 let best = [0, 0]               // each player's farthest run, in metres
@@ -30,10 +36,12 @@ let joined = [false, false]     // who pressed A to play together
 let shownAt = 0                 // when this screen appeared
 let run = newRun()
 
+function questing() { return mode == Mode.Campaign || mode == Mode.Coop }
+
 function newRun() {
-    let r = new Run(mode == Mode.Two)
-    if (mode == Mode.Campaign) r = new Quest(LEVELS[level])
-    else if (mode == Mode.Duo) r = new Duo()
+    let r = new Run(mode == Mode.Two, false, false, hard)
+    if (questing()) r = new Quest(LEVELS[level], hard, mode == Mode.Coop)
+    else if (mode == Mode.Duo) r = new Duo(hard)
     r.say = Draw.say
     r.puff = Draw.puff
     r.sound = playSound
@@ -63,6 +71,7 @@ function playSound(s: Sound) {
             blip(WaveShape.Sawtooth, 460, 120, 160)
         })
     } else if (s == Sound.Magic) blip(WaveShape.Sine, 900, 2400, 500)
+    else if (s == Sound.Wind) blip(WaveShape.Noise, 200, 900, 900)
     else if (s == Sound.Stomp) blip(WaveShape.Square, 200, 500, 120)
     else blip(WaveShape.Noise, 300, 100, 400)
 }
@@ -101,7 +110,7 @@ function showLevel(n: number) {
 
 function endLife() {
     music.stopAllSounds()
-    if (mode == Mode.Campaign) {
+    if (questing()) {
         endLevel((run as Quest).won)
         return
     }
@@ -112,7 +121,9 @@ function endLife() {
     }
     playSound(Sound.Miss)
     best[who] = Math.max(best[who], run.metres())
-    info.setScore(Math.max(best[0], best[1]))
+    const score = Math.max(best[0], best[1])
+    if (score > record()) settings.writeNumber("best" + hard, score)
+    info.setScore(score)
     info.showScore(false)
     if (mode == Mode.One) {
         game.setGameOverMessage(false, run.ending)
@@ -130,6 +141,8 @@ function endLife() {
     }
 }
 
+function record() { return settings.exists("best" + hard) ? settings.readNumber("best" + hard) : 0 }
+
 function showJoin() {
     joined = [false, false]
     run = newRun()
@@ -144,13 +157,15 @@ function pressA(p: number) {
             lives = [LIVES, LIVES]
             show(Screen.Ready)
         } else if (mode == Mode.Campaign) showLevel(reached)
-        else if (mode == Mode.Duo) showJoin()
+        else if (mode == Mode.Duo || mode == Mode.Coop) showJoin()
         else startLife()
     } else if (at == Screen.Join) {
         if (game.runtime() - shownAt < 200) return
         joined[p] = true
         playSound(Sound.Eat)
-        if (joined[0] && joined[1]) startLife()
+        if (!joined[0] || !joined[1]) return
+        if (mode == Mode.Coop) showLevel(reached)
+        else startLife()
     } else if (!settled()) return
     else if (at == Screen.Ready || at == Screen.Level) startLife()
     else if (at == Screen.Failed) showLevel(level)
@@ -165,13 +180,20 @@ function pressB(p: number) {
 }
 
 // The Santa that player p (0 or 1) moves. Unless there are two, both move him.
-function santa(p: number) { return run.duo ? (run as Duo).santas()[p] : run }
+function santa(p: number): Run {
+    if (run.duo) return (run as Duo).santas()[p]
+    return p && run.quest && (run as Quest).mate || run
+}
 
 function listen(p: number, c: controller.Controller) {
     c.A.onEvent(ControllerButtonEvent.Pressed, () => pressA(p))
     c.A.onEvent(ControllerButtonEvent.Released, () => { santa(p).holdJump = false })
     c.B.onEvent(ControllerButtonEvent.Pressed, () => pressB(p))
-    c.down.onEvent(ControllerButtonEvent.Pressed, () => { if (at == Screen.Playing) santa(p).pressDown() })
+    c.down.onEvent(ControllerButtonEvent.Pressed, () => {
+        if (at == Screen.Playing) santa(p).pressDown()
+        else harder(-1)
+    })
+    c.up.onEvent(ControllerButtonEvent.Pressed, () => harder(1))
     c.left.onEvent(ControllerButtonEvent.Pressed, () => choose(-1))
     c.right.onEvent(ControllerButtonEvent.Pressed, () => choose(1))
 }
@@ -180,11 +202,18 @@ listen(1, controller.player2)
 
 // Left and right pick the kind of game, or a level that is already unlocked.
 function choose(by: number) {
-    if (at == Screen.Title) mode = clamp(mode + by, 0, 3)
+    if (at == Screen.Title) mode = (mode + by + 5) % 5
     else if (at == Screen.Level) {
         const next = clamp(level + by, 0, reached)
         if (next != level) showLevel(next)
     }
+}
+
+// Up and down on the title change how hard it is.
+function harder(by: number) {
+    if (at != Screen.Title) return
+    hard = clamp(hard + by, 0, 2)
+    settings.writeNumber("hard", hard)
 }
 
 function across(c: controller.Controller) { return (c.right.isPressed() ? 1 : 0) - (c.left.isPressed() ? 1 : 0) }
@@ -202,9 +231,12 @@ game.onUpdate(() => {
     }
     const one = controller.player1
     const two = controller.player2
-    if (run.duo) {
+    const second = santa(1)
+    if (second != run) {
         run.dir = across(one)
-        santa(1).dir = across(two)
+        run.climb = along(one)
+        second.dir = across(two)
+        second.climb = along(two)
     } else {
         run.dir = across(one) || across(two)
         run.climb = along(one) || along(two)
@@ -238,23 +270,26 @@ function portrait(t: Image, player: number, x: number, y: number) {
 const big = image.doubledFont(image.font5)
 
 function drawTitle(t: Image) {
-    Draw.centered(t, "SANTA DASH", 18, 1, big)
-    Draw.centered(t, "A JUMP   B DROP", 32, 1, image.font5)
-    Draw.centered(t, "DOWN SUGAR RUSH", 40, 1, image.font5)
-    const record = info.highScore()
-    const about = [record ? "BEST " + record + "M" : "OUTRUN THE BLIZZARD", "TAKE TURNS", "2 SANTAS AT ONCE!", "SAVE CHRISTMAS"]
-    Draw.centered(t, about[mode], 48, 5, image.font5)
-    // the chosen one is lit up; left and right change it
-    const names = ["1P", "2P", "DUO", "CAMPAIGN"]
-    const lefts = [20, 41, 62, 90]
+    Draw.centered(t, "SANTA DASH", 17, 1, big)
+    Draw.centered(t, "A JUMP   B DROP", 30, 1, image.font5)
+    // left and right change the game, up and down how hard it is
+    const names = ["1 PLAYER", "2P TAKE TURNS", "2P RACE", "CAMPAIGN", "2P CO-OP"]
+    const far = record()
+    const about = [far ? "BEST " + far + "M" : "OUTRUN THE BLIZZARD", "FARTHEST RUN WINS", "LAST SANTA WINS", "SAVE CHRISTMAS", "CHRISTMAS TOGETHER"]
+    t.fillRect(28, 38, 104, 11, 1)
+    t.print(names[mode], 80 - (names[mode].length * image.font5.charWidth >> 1), 41, 2, image.font5)
     for (let i = 0; i < 4; i++) {
-        const picked = mode == i
-        if (picked) t.fillRect(lefts[i] - 4, 57, names[i].length * image.font5.charWidth + 7, 10, 1)
-        t.print(names[i], lefts[i], 60, picked ? 2 : 1, image.font5)
+        t.fillRect(20 + i, 43 - i, 1, 1 + i * 2, 5)
+        t.fillRect(139 - i, 43 - i, 1, 1 + i * 2, 5)
     }
+    Draw.centered(t, about[mode], 52, 5, image.font5)
+    Draw.centered(t, HARDNESS[hard], 61, 1, image.font5)
+    const wide = HARDNESS[hard].length * image.font5.charWidth / 2 + 8
+    if (hard > 0) Draw.arrow(t, 80 - wide, 62, 1)
+    if (hard < 2) Draw.arrow(t, 80 + wide, 65, -1)
 }
 
-const TIPS = ["DROP AS YOU JUMP OVER", "STOMP ON THE GRUMPS", "FLY WITH UP AND DOWN", "TAP A IN THE LIGHTS", "HE HAS A HARD HEAD"]
+const TIPS = ["DROP AS YOU JUMP OVER", "STOMP ON THE GRUMPS", "FLY WITH UP AND DOWN", "HOLD A TO RIDE WIND", "TAP A IN THE LIGHTS", "HE HAS A HARD HEAD"]
 
 function drawCampaign(t: Image) {
     const q = run as Quest
@@ -300,7 +335,7 @@ function drawJoin(t: Image) {
         t.print("P" + (i + 1), x + 21, 35, 1, image.font5)
         t.print(joined[i] ? "READY" : "...", x + 21, 43, joined[i] ? 5 : 1, image.font5)
     }
-    Draw.centered(t, "LAST SANTA WINS", 59, 5, image.font5)
+    Draw.centered(t, mode == Mode.Coop ? "YOU SHARE THE MILK" : "LAST SANTA WINS", 59, 5, image.font5)
 }
 
 function drawDuoOver(t: Image) {

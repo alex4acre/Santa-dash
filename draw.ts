@@ -187,6 +187,38 @@ namespace Draw {
         if (run.rush > 0 && !run.house) for (let i = 1; i < 4; i++)
             t.fillRect(x + 8 - run.face * (6 + i * 6), y + 1 + i * 3, 5, 1, i % 2 ? 5 : 1)
         t.drawTransparentImage(art, x, y)
+        if (run.riding() || run.house) return
+        if (run.gliding()) t.drawTransparentImage(Art.UMBRELLA, x + 1, y - 8)
+        else if (run.hat) t.drawTransparentImage(who ? Art.HAT_GREEN : Art.HAT, x + 1, y - 7)
+        else if (run.umbrella > 4 || run.umbrella > 0 && Math.floor(run.time * 8) % 2) {
+            // folded up on his back. It blinks when it is nearly worn out.
+            t.drawLine(x + 8 - run.face * 7, y + 12, x + 8 - run.face * 10, y - 1, 2)
+            t.drawLine(x + 8 - run.face * 8, y + 12, x + 8 - run.face * 11, y - 1, 1)
+        }
+    }
+
+    // Streaks as tall as the screen, with a curly front edge
+    function wind(t: Image, run: Run, cam: number) {
+        for (const g of run.gusts) {
+            const front = g.x - cam
+            for (let i = 0; i < 48; i++) {
+                const long = 12 + hash(i) * 22
+                const x = front - g.dir * (GUST_LENGTH - (hash(i + 30) * GUST_LENGTH + run.time * 90) % GUST_LENGTH)
+                const y = 13 + i * 2.2 + Math.round(Math.sin(run.time * 5 + i) * 1.5)
+                t.drawLine(x, y, x - g.dir * long, y, i % 3 ? 9 : 1)
+            }
+            for (let y = 18; y < 120; y += 13) {
+                const x = front + Math.sin(run.time * 8 + y) * 3
+                t.drawLine(x - g.dir * 12, y, x, y, 1)
+                t.drawLine(x, y, x + g.dir * 3, y - 2, 1)
+                t.drawLine(x + g.dir * 3, y - 2, x, y - 5, 1)
+                t.drawLine(x, y - 5, x - g.dir * 3, y - 3, 1)
+            }
+            // arrows at the edge of the screen while it is still on its way
+            const coming = g.dir > 0 ? front < 0 : front > 160
+            if (coming && Math.floor(run.time * 8) % 2) for (let y = 30; y < 100; y += 24) for (let k = 0; k < 5; k++)
+                t.fillRect(g.dir > 0 ? 3 + k : 156 - k, y + k, 2, 9 - k * 2, 5)
+        }
     }
 
     // Drawn after Santa, so he sits inside it.
@@ -196,7 +228,7 @@ namespace Draw {
         const x = Math.round(s.x - cam)
         const y = Math.round(s.y)
         const fast = s.flight != Flight.Waiting
-        const f = run.riding() ? run.face : 1
+        const f = run.riding() ? s.pilot.face : 1
         t.drawLine(x + f * 11, y - 2, x + f * 44, y - 3, 5)
         for (let i = 0; i < 2; i++) {
             const bob = Math.round(Math.sin(run.time * (fast ? 9 : 3) + i * 1.5))
@@ -273,8 +305,8 @@ namespace Draw {
         houses(t, cam, 0.32, 42, 97, 11, true)
         for (const r of run.roofs) house(t, run, r, cam)
         for (const c of run.treats) {
-            const p = c.food == Food.Milk ? Art.MILK : c.food == Food.Carrot ? Art.CARROT : Art.COOKIE
-            t.drawTransparentImage(p, Math.round(c.x - cam) - 3, Math.round(c.y + Math.sin(run.time * 4 + c.x)) - 3)
+            const p = c.food == Food.Milk ? Art.MILK : c.food == Food.Carrot ? Art.CARROT : c.food == Food.Umbrella ? Art.UMBRELLA : Art.COOKIE
+            t.drawTransparentImage(p, Math.round(c.x - cam) - (p.width >> 1), Math.round(c.y + Math.sin(run.time * 4 + c.x)) - 3)
         }
         const duo = run.duo ? run as Duo : null
         if (duo) for (const g of duo.second.gifts) t.drawTransparentImage(Art.GIFT, Math.round(g.x - cam) - 2, Math.round(g.y) - 4)
@@ -283,12 +315,19 @@ namespace Draw {
         if (quest) troubles(t, quest, cam)
         // he blinks while nothing can hurt him
         if (duo) racers(t, duo, cam)
-        else if (!quest || quest.safe <= 0 || Math.floor(run.time * 12) % 2) santa(t, run, cam, who)
-        if (quest) daze(t, quest, cam)
+        else if (quest) {
+            const all = quest.santas()
+            for (let i = all.length - 1; i >= 0; i--) {
+                for (const g of all[i].gifts) t.drawTransparentImage(Art.GIFT, Math.round(g.x - cam) - 2, Math.round(g.y) - 4)
+                if (all[i].safe <= 0 || Math.floor(run.time * 12) % 2) santa(t, all[i], cam, i)
+                daze(t, all[i], cam)
+            }
+        } else santa(t, run, cam, who)
         sleigh(t, run, cam)
     }
 
     function weather(t: Image, run: Run, cam: number) {
+        wind(t, run, cam)
         if (!run.quest) storm(t, run, cam)
         for (const f of flakes) {
             const x = (f[0] - cam * 0.5 * f[2] - run.time * 15 * f[2]) % 160
@@ -381,13 +420,18 @@ namespace Draw {
         }
     }
 
+    function glass(t: Image, x: number, full: boolean) {
+        t.fillRect(x, 2, 6, 7, full ? 9 : 8)
+        t.fillRect(x + 1, full ? 3 : 2, 4, full ? 5 : 6, full ? 1 : 15)
+    }
+
     function questHud(t: Image, q: Quest) {
         t.fillRect(0, 0, 160, 11, 15)
-        for (let i = 0; i < MILK; i++) {
-            // glasses of milk: full ones, then empty ones
-            t.fillRect(3 + i * 8, 2, 6, 7, i < q.milk ? 9 : 8)
-            t.fillRect(4 + i * 8, i < q.milk ? 3 : 2, 4, i < q.milk ? 5 : 6, i < q.milk ? 1 : 15)
-        }
+        // a row of glasses, or one and a number when there are too many
+        if (q.maxMilk > 4) {
+            glass(t, 3, true)
+            t.print("" + q.milk, 12, 2, 1, image.font8)
+        } else for (let i = 0; i < q.maxMilk; i++) glass(t, 3 + i * 8, i < q.milk)
         const done = q.delivered >= q.need()
         t.drawTransparentImage(Art.GIFT, 44, 3)
         t.print(q.delivered + "/" + q.need(), 52, 2, done ? 7 : 1, image.font8)

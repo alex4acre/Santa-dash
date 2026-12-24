@@ -18,7 +18,7 @@ class Racer extends Run {
     mate: Racer = null
     private hurt = ""           // what just went wrong
 
-    constructor(public number: number) { super(true, false, true) }
+    constructor(public number: number, hard: number) { super(true, false, true, hard) }
 
     protected burn() {
         if (this.floating) this.vy = -JUMP
@@ -66,6 +66,8 @@ class Racer extends Run {
         this.lives--
         this.away = AWAY_TIME
         this.rush = 0
+        this.umbrella = 0
+        this.hat = false
         this.floating = false
         this.on = null
     }
@@ -110,12 +112,13 @@ class Racer extends Run {
 }
 
 class Duo extends Racer {
-    second = new Racer(2)
+    second: Racer
     private secondFirst = false // who moves first, so both get their share of the cookies
 
-    constructor() {
-        super(1)
-        const s = this.second
+    constructor(hard: number) {
+        super(1, hard)
+        const s = new Racer(2, hard)
+        this.second = s
         s.roofs = this.roofs
         s.mate = this
         this.mate = s
@@ -146,6 +149,10 @@ class Duo extends Racer {
         s.say = this.say
         s.sound = this.sound
         s.puff = this.puff
+        let ahead = this.x
+        if (s.away <= 0) ahead = Math.max(ahead, s.x)
+        if (ahead > 50 * METRE) this.blow(dt, ahead / METRE)
+        s.gusts = this.gusts
         this.secondFirst = !this.secondFirst
         const a = this.secondFirst ? s : this
         const b = this.secondFirst ? this : s
@@ -159,9 +166,13 @@ class Duo extends Racer {
 
         // The blizzard follows whoever is in front.
         let front = this.storm
-        for (const r of this.santas()) if (r.away <= 0) front = Math.max(front, r.x)
+        let pace = 1
+        for (const r of this.santas()) if (r.away <= 0) {
+            front = Math.max(front, r.x)
+            if (r.wind() < 0) pace = HELD_BACK
+        }
         if (this.dir || s.dir) this.moving = true
-        if (this.moving) this.storm += this.stormPace(front / METRE) * dt
+        if (this.moving) this.storm += this.stormPace(front / METRE) * pace * dt
         this.storm = Math.max(this.storm, front - DUO_LEAD)
         this.farthest = Math.max(this.farthest, (front - 20) / METRE)
         while (this.roofs[0].end() < this.storm - 50) this.roofs.shift()

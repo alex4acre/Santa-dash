@@ -15,11 +15,21 @@ const RIDE_HOUSES = 4           // houses full of chimneys on each sleigh ride
 const RIDE_HEIGHT = 36          // y of Santa's boots up there, above every flame
 
 enum Snow { Packed, Ice, Loose }
-enum Sound { Jump, Drop, Deliver, Miss, Eat, Rush, Rumble, Sleigh, Hurt, Stomp, Woof, Magic }
+enum Sound { Jump, Drop, Deliver, Miss, Eat, Rush, Rumble, Sleigh, Hurt, Stomp, Woof, Magic, Wind }
 enum Indoors { No, Cozy, Dog }  // what is down a chimney (see house.ts)
 
 // How far between easy (0) and hard (1) the game is at a distance in metres.
 function ramp(m: number) { return 1 - Math.exp(-Math.max(0, m) / 700) }
+// How hard the game is: easy, normal, hard
+const STORM_SCALE = [0.8, 1, 1.12]      // how fast the blizzard is
+const GUST_WAIT = [18, 13, 9]           // seconds between gusts, more or less
+const GUST_DRAG = [0.55, 0.45, 0.36]    // his speed against the wind
+
+const GUST_LENGTH = 150
+const HELD_BACK = 0.35          // wind from the right slows the blizzard too
+const HAT_TIME = 0.9            // how long the hat works as a parachute in one jump
+const UMBRELLA_TIME = 25        // seconds before the umbrella breaks
+
 const TWO_PLAYER_STORM = 0.09   // extra blizzard speed for every metre, with two players
 function stormSpeed(m: number) { return 37 + 54 * ramp(m) }
 function runSpeed(m: number) { return 68 + 41 * ramp(m) }
@@ -48,7 +58,7 @@ class Roof {
     end() { return this.x + this.w }
 }
 
-enum Food { Cookie, Milk, Carrot }
+enum Food { Cookie, Milk, Carrot, Umbrella }
 class Treat { constructor(public x: number, public y: number, public food: Food) { } }
 class Gift { vy = 15; constructor(public x: number, public y: number, public vx: number) { } }
 
@@ -56,7 +66,17 @@ class Gift { vy = 15; constructor(public x: number, public y: number, public vx:
 enum Flight { Waiting, Riding, Leaving }
 class Sleigh {
     flight = Flight.Waiting
+    pilot: Run = null
     constructor(public x: number, public y: number) { }     // y is the seat
+}
+
+// Wind as tall as the screen, so nobody can jump over it. x is its front edge.
+class Gust {
+    constructor(public x: number, public dir: number, public speed: number) { }
+    covers(x: number) {
+        const behind = (this.x - x) * this.dir
+        return behind > 0 && behind < GUST_LENGTH
+    }
 }
 
 const DRIFT_WIDTH = 26
@@ -88,6 +108,9 @@ class Run {
     treats: Treat[] = []
     gifts: Gift[] = []
     sleigh: Sleigh = null
+    gusts: Gust[] = []
+    hat = false                 // his hat is open as a parachute
+    umbrella = 0                // seconds of umbrella left
     house: House = null         // the room he is in, if he is in one
     wipe = 0                    // the screen opens up when he goes in or out
     bell = false                // saves him once
@@ -104,6 +127,9 @@ class Run {
     protected airJump = false
     protected rising = false
     protected wait = 0
+    protected hatLeft = HAT_TIME
+    protected gustTimer = 6
+    protected lastUmbrella = 0
     protected lastMilk = 0
     protected nextSleigh = 120    // metres
     protected nextHouse = 30      // metres
@@ -113,7 +139,7 @@ class Run {
     // twoPlayer makes the blizzard keep gaining until nobody can outrun it.
     // quest is the campaign (see quest.ts): no blizzard, and Santa can go back.
     // duo is two Santas at once (see duo.ts): no sleigh and no bonus rooms.
-    constructor(public twoPlayer = false, public quest = false, public duo = false) {
+    constructor(public twoPlayer = false, public quest = false, public duo = false, public hard = 1) {
         while (!quest && this.roofs.length < 5) this.addRoof()
     }
 
@@ -121,8 +147,9 @@ class Run {
     camera() { return this.house ? this.house.view : this.storm - 14 }
     topSpeed(m: number) { return runSpeed(m) }
     stormPace(m: number) {
-        if (!this.twoPlayer) return stormSpeed(m)
-        return Math.min(runSpeed(m) * 1.3, stormSpeed(m) + Math.max(0, m) * TWO_PLAYER_STORM)
+        const pace = stormSpeed(m) * STORM_SCALE[this.hard]
+        if (!this.twoPlayer) return pace
+        return Math.min(runSpeed(m) * 1.3, pace + Math.max(0, m) * TWO_PLAYER_STORM * STORM_SCALE[this.hard])
     }
 
     metres() { return Math.floor(this.farthest) }
@@ -130,7 +157,24 @@ class Run {
     burning(c: Chimney) { return c.fiery && (this.time + c.phase) % 2.1 < 0.95 }
 
     // ------------------------------------------------------------ buttons
-    jump() { this.holdJump = true; this.wantJump = 0.12 }
+    jump() {
+        this.holdJump = true
+        this.wantJump = 0.12
+        // On the way down, a second press opens his hat, unless he is about to land.
+        if (this.house || this.on || this.ledge > 0 || this.airJump || this.umbrella > 0 || this.riding()) return
+        if (this.vy < 0 || this.hatLeft <= 0) return
+        const soon = this.vy * 0.12 + 3
+        for (const r of this.roofs) if (this.x > r.x && this.x < r.end()) {
+            const far = r.top(this.x) - this.y
+            if (far > -2 && far < soon) return
+        }
+        this.hat = true
+        this.wantJump = 0
+        this.play(Sound.Drop)
+    }
+
+    // The umbrella opens by itself while A is held on the way down.
+    gliding() { return this.umbrella > 0 && this.holdJump && !this.on && !this.riding() && this.vy > -80 && !this.rising }
 
     drop() {
         if (this.house) return
@@ -202,7 +246,10 @@ class Run {
             for (let i = 0; i < 3; i++)
                 this.treats.push(new Treat(last.end() + gap * (i + 0.5) / 3, high - (i == 1 ? 27 : 22), Food.Cookie))
         }
-        if (m > 90 && m - this.lastMilk > 190) {
+        if (m > 80 && m - this.lastUmbrella > 260) {
+            this.lastUmbrella = m
+            this.treats.push(new Treat(r.x + w * 0.2, r.top(r.x + w * 0.2) - 14, Food.Umbrella))
+        } else if (m > 90 && m - this.lastMilk > 190) {
             this.lastMilk = m
             this.treats.push(new Treat(r.x + w * 0.25, r.top(r.x + w * 0.25) - 22, Food.Milk))
         }
@@ -303,7 +350,9 @@ class Run {
         this.rush = Math.max(0, this.rush - dt)
         const m = this.x / METRE
 
-        this.moveSleigh(dt, m)
+        if (m > 50) this.blow(dt, m)
+        this.moveSleigh(dt)
+        this.board(dt, m)
         if (this.riding()) this.ride(dt, m)
         else this.moveSanta(dt, m)
         this.moveRoofs(dt)
@@ -311,7 +360,7 @@ class Run {
         this.treats = this.treats.filter(t => this.keepTreat(t))
 
         if (this.dir) this.moving = true
-        if (this.moving) this.storm += this.stormPace(m) * dt
+        if (this.moving) this.storm += this.stormPace(m) * (this.wind() < 0 ? HELD_BACK : 1) * dt
         this.storm = Math.max(this.storm, this.x - LEAD)
         this.farthest = Math.max(this.farthest, (this.x - 20) / METRE)
 
@@ -343,7 +392,54 @@ class Run {
 
     riding() { return this.sleigh != null && this.sleigh.flight == Flight.Riding }
 
-    protected moveSleigh(dt: number, m: number) {
+    // ------------------------------------------------------------ wind
+    // Starts new gusts and moves the ones that are here
+    protected blow(dt: number, m: number) {
+        const left = this.camera()
+        this.gustTimer -= dt
+        if (this.gustTimer <= 0 && !this.riding()) {
+            this.gustTimer = GUST_WAIT[this.hard] * between(0.7, 1.3)
+            // They start off the screen, so there is time to get ready. One from the
+            // left has to be fast enough to catch him.
+            if (Math.random() < 0.5) this.gusts.push(new Gust(left - 60, 1, this.topSpeed(m) + 45))
+            else this.gusts.push(new Gust(left + 260, -1, 60))
+            this.once("WIND! PUSH OR RIDE IT")
+            this.play(Sound.Wind)
+        }
+        for (const g of this.gusts) g.x += g.dir * g.speed * dt
+        this.gusts = this.gusts.filter(g => g.dir > 0 ? g.x - GUST_LENGTH < left + 170 : g.x + GUST_LENGTH > left - 10)
+    }
+
+    // 1 or -1 while the wind is on him, or 0
+    wind(): number {
+        if (!this.riding()) for (const g of this.gusts) if (g.covers(this.x)) return g.dir
+        return 0
+    }
+
+    // Slows his fall with the umbrella or the hat
+    protected float(dt: number, wind: number) {
+        this.umbrella = Math.max(0, this.umbrella - dt)
+        if (this.gliding()) {
+            // the wind carries him up, but not out of the sky
+            if (wind) this.vy = Math.max(this.y > 36 ? -75 : 0, this.vy - (GRAVITY + 420) * dt)
+            else this.vy = Math.min(this.vy, 36)
+        } else if (this.hat) {
+            this.hatLeft -= dt
+            if (!this.holdJump || this.hatLeft <= 0) this.hat = false
+            else this.vy = Math.min(this.vy, 40)
+        }
+    }
+
+    protected openUmbrella() {
+        this.umbrella = UMBRELLA_TIME
+        this.hat = false
+        this.gustTimer = Math.min(this.gustTimer, 3)    // something to fly in
+        this.tell("UMBRELLA! HOLD A IN WIND")
+    }
+
+    // ------------------------------------------------------------ sleigh
+    // Has he just landed on it?
+    protected board(dt: number, m: number) {
         const s = this.sleigh
         if (!s) return
         if (s.flight == Flight.Waiting) {
@@ -352,6 +448,8 @@ class Run {
             const falling = this.vy >= 0 && this.y <= s.y && this.y + (this.vy + GRAVITY * dt) * dt >= s.y
             if (falling && Math.abs(this.x - s.x) < 14) {
                 s.flight = Flight.Riding
+                s.pilot = this
+                this.hat = false
                 this.on = null
                 this.wantJump = 0
                 this.ledge = 0
@@ -359,7 +457,13 @@ class Run {
                 this.play(Sound.Sleigh)
                 this.takeOff(m)
             }
-        } else if (s.flight == Flight.Leaving) {
+        }
+    }
+
+    protected moveSleigh(dt: number) {
+        const s = this.sleigh
+        if (!s) return
+        if (s.flight == Flight.Leaving) {
             s.x += 190 * dt
             s.y -= 45 * dt
         }
@@ -429,9 +533,31 @@ class Run {
             this.once("DEEP SNOW! JUMP IT")
         }
 
+        const wind = this.wind()
+        const flying = wind != 0 && this.gliding()
+        if (wind && !flying) {
+            if (this.dir == wind) max *= 1.3
+            else if (this.dir) {
+                max *= GUST_DRAG[this.hard]
+                // a jump that started before the wind came still gets across
+                if (on) grip = Math.max(grip, 250)
+            }
+        }
+        if (this.hat) {
+            // a parachute drags
+            max = Math.min(max, 45)
+            grip = 150
+        }
+
         const speed = Math.abs(this.vx)
         if (this.dir) this.face = this.dir
-        if (this.dir && this.vx * this.dir < max) this.vx += this.dir * push * dt
+        if (flying) {
+            // with the umbrella he goes where he likes, but faster with the wind
+            this.vx += clamp(this.dir * max + wind * 35 - this.vx, -330 * dt, 330 * dt)
+        } else if (wind && !this.dir) {
+            // it slides him along if he doesn't push back
+            this.vx += clamp(wind * (on ? 32 : 60) - this.vx, -300 * dt, 300 * dt)
+        } else if (this.dir && this.vx * this.dir < max) this.vx += this.dir * push * dt
         else this.vx -= Math.sign(this.vx) * Math.min(this.dir ? speed - max : speed, grip * dt)
         if (on && on.snow == Snow.Ice && !sure) this.vx += (on.y1 - on.y0) / on.w * 225 * dt
 
@@ -449,6 +575,8 @@ class Run {
         const oldX = this.x
         const oldY = this.y
         this.vy += GRAVITY * dt
+        if (this.vy > 0) this.rising = false
+        this.float(dt, wind)
         this.x += this.vx * dt
         this.y += this.vy * dt
 
@@ -503,6 +631,8 @@ class Run {
                 this.burn()
             }
             this.ledge = 0.1
+            this.hat = false
+            this.hatLeft = HAT_TIME
             this.airJump = rushing || sure
             this.rising = false
             if (floor.snow == Snow.Loose && floor.timer < 0) {
@@ -573,7 +703,10 @@ class Run {
         return t.x > this.storm - 20
     }
 
-    gobble(food: Food) { this.eat(food == Food.Milk ? FULL : 1) }
+    gobble(food: Food) {
+        if (food == Food.Umbrella) this.openUmbrella()
+        else this.eat(food == Food.Milk ? FULL : 1)
+    }
 
     protected eat(n: number) {
         if (this.rush > 0) return
