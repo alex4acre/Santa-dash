@@ -70,6 +70,7 @@ class Quest extends Run {
     milk = 0
     maxMilk = 0
     mate: Quest = null          // the other Santa in co-op
+    second = false              // this is player 2
     dazed = 0
     fuel = 0
     won = false
@@ -97,6 +98,7 @@ class Quest extends Run {
         this.storm = -9999
         if (leader) {
             this.mate = leader
+            this.second = true
             this.share(leader)
         } else {
             this.maxMilk = MILK[hard] + (coop ? CO_OP_MILK : 0)
@@ -571,7 +573,8 @@ class Quest extends Run {
             s.sliding = false
             s.dazed = 0
         }
-        this.tell("FLY! GRAB CARROTS")
+        if (this.mate) this.tell(this.second ? "P2 DRIVES! P1 DROPS" : "P1 DRIVES! P2 DROPS")
+        else this.tell("FLY! GRAB CARROTS")
         const end = this.roofs[this.roofs.length - 1].end()
         for (let x = this.x + 130, i = 0; x < end - 40; x += 150, i++)
             this.treats.push(new Treat(x, [32, 44, 38][i % 3], Food.Carrot))
@@ -580,7 +583,8 @@ class Quest extends Run {
     protected ride(dt: number, m: number) {
         const s = this.sleigh
         if (s.pilot != this) {
-            // the passenger drops presents
+            // Whoever got on first drives. The passenger can only drop presents.
+            this.wantJump = 0
             this.face = s.pilot.face
             this.x = s.pilot.x - this.face * 9
             this.y = s.pilot.y

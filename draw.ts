@@ -241,6 +241,14 @@ namespace Draw {
             if (i == 1) t.fillRect(f > 0 ? x + far + 13 : x - far - 15, y - 4 + bob, 2, 2, 2)
         }
         t.drawTransparentImage(f > 0 ? Art.SLEIGH : Art.SLEIGH_LEFT, x - 12, y - 5)
+        if (run.quest && run.riding() && (run as Quest).mate) {
+            // a sign over the one who drives
+            const two = (s.pilot as Quest).second
+            const px = Math.round(s.pilot.x - cam)
+            t.fillRect(px - 7, y - 28, 15, 9, two ? 7 : 2)
+            t.print(two ? "P2" : "P1", px - 5, y - 26, 1, image.font5)
+            arrow(t, px, y - 19, 1)
+        }
         if (fast) for (let i = 0; i < 5; i++) {
             const u = (run.time * 2 + i / 5) % 1
             t.setPixel(x - f * (13 + u * 26), y + Math.sin(i * 5 + run.time * 4) * 5, i % 2 ? 5 : 1)
