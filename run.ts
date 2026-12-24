@@ -15,7 +15,7 @@ const RIDE_HOUSES = 4           // houses full of chimneys on each sleigh ride
 const RIDE_HEIGHT = 36          // y of Santa's boots up there, above every flame
 
 enum Snow { Packed, Ice, Loose }
-enum Sound { Jump, Drop, Deliver, Miss, Eat, Rush, Rumble, Sleigh, Hurt, Stomp, Woof, Magic, Wind, Slide, Throw, Hey, Land, Catch, Crack, Burn }
+enum Sound { Jump, Drop, Deliver, Miss, Eat, Rush, Rumble, Sleigh, Hurt, Stomp, Woof, Magic, Wind, Slide, Throw, Hey, Land, Catch, Crack, Burn, Grow, Shrink, Steam }
 enum Indoors { No, Cozy, Dog }  // what is down a chimney (see house.ts)
 
 // How far between easy (0) and hard (1) the game is at a distance in metres.
@@ -64,7 +64,7 @@ class Roof {
     pace(dir: number) { return 1 - clamp(-this.slope() * dir * UPHILL, 0, 0.4) }
 }
 
-enum Food { Cookie, Milk, Carrot, Umbrella }
+enum Food { Cookie, Milk, Carrot, Umbrella, Chocolate }
 class Treat { constructor(public x: number, public y: number, public food: Food) { } }
 class Gift { vy = 15; constructor(public x: number, public y: number, public vx: number) { } }
 
@@ -86,6 +86,7 @@ class Gust {
 }
 
 // Lives in one of the houses. Now and then he climbs his ladder and throws things.
+const GIANT_HITS = 3            // how many hits before a giant is small again
 const OWNER_TALL = 18
 const OWNER_WAIT = [5, 3.5, 2.5]        // seconds between visits on easy, normal and hard
 const OWNER_CHANCE = 0.45               // how many houses have a ladder in the endless run
@@ -144,6 +145,8 @@ class Run {
     sliding = false             // squatting down on a slope
     owners: Homeowner[] = []
     junk: Junk[] = []           // what they threw
+    might = 0                   // a giant after chocolate milk: hits left
+    grow = 0                    // growing right now
     safe = 0                    // seconds when nothing can hit him
     bareHead = false            // his hat is flying around (see quest.ts)
     hat = false                 // his hat is open as a parachute
@@ -167,6 +170,7 @@ class Run {
     protected hatLeft = HAT_TIME
     protected gustTimer = 6
     protected lastUmbrella = 0
+    protected lastChocolate = 0
     protected metOwner = false
     protected lastMilk = 0
     protected nextSleigh = 120    // metres
@@ -209,6 +213,30 @@ class Run {
         this.hat = true
         this.wantJump = 0
         this.play(Sound.Drop)
+    }
+
+    // How far his body reaches up, and to each side of where a normal Santa ends
+    giant() { return this.might > 0 }
+    tall() { return this.giant() ? 30 : 15 }
+    extra() { return this.giant() ? 5 : 0 }
+
+    protected growBig() {
+        if (!this.giant()) this.grow = 0.7
+        this.might = GIANT_HITS
+        this.play(Sound.Grow)
+        this.tell("YOU ARE A GIANT!")
+    }
+
+    // A hit takes some of a giant's bar, and the last one makes him small again.
+    // Returns false if he was small already.
+    protected shrink(): boolean {
+        if (!this.giant()) return false
+        this.might--
+        this.grow = 0
+        this.safe = 1.5
+        this.play(this.giant() ? Sound.Hurt : Sound.Shrink)
+        for (let i = 0; i < 12; i++) this.dust(this.x, this.y - 14, i % 2 ? 14 : 1)
+        return true
     }
 
     // The umbrella opens by itself while A is held on the way down.
@@ -299,7 +327,10 @@ class Run {
             for (let i = 0; i < 3; i++)
                 this.treats.push(new Treat(last.end() + gap * (i + 0.5) / 3, high - (i == 1 ? 27 : 22), Food.Cookie))
         }
-        if (m > 80 && m - this.lastUmbrella > 260) {
+        if (m > 110 && m - this.lastChocolate > 330) {
+            this.lastChocolate = m
+            this.treats.push(new Treat(r.x + w * 0.22, r.top(r.x + w * 0.22) - 14, Food.Chocolate))
+        } else if (m > 80 && m - this.lastUmbrella > 260) {
             this.lastUmbrella = m
             this.treats.push(new Treat(r.x + w * 0.2, r.top(r.x + w * 0.2) - 14, Food.Umbrella))
         } else if (m > 90 && m - this.lastMilk > 190) {
@@ -341,6 +372,10 @@ class Run {
         this.boots = Math.max(0, this.boots - dt)
         const door = this.climb > 0 && this.on ? this.houseBelow(9, 3) : null
         if (!door) return false
+        if (this.giant()) {
+            this.once("TOO BIG FOR THE CHIMNEY!")
+            return false
+        }
         const rooms = ROOMS.filter(r => (r.things.indexOf("d") >= 0) == (door.inside == Indoors.Dog))
         const power = this.bell || Math.random() < 0.5 ? Power.Boots : Power.Bell
         this.house = new House(this, door, this.on, rooms[Math.randomRange(0, rooms.length - 1)], power)
@@ -563,7 +598,7 @@ class Run {
             this.sendDown(o)
         }
         if (this.safe > 0) return
-        for (const j of this.junk) if (Math.abs(j.x - this.x) < 7 && j.y > this.y - 15 && j.y < this.y + 2) {
+        for (const j of this.junk) if (Math.abs(j.x - this.x) < 7 + this.extra() && j.y > this.y - this.tall() && j.y < this.y + 2) {
             const it = j
             this.junk = this.junk.filter(k => k != it)
             this.hitByJunk(j.x)
@@ -580,6 +615,7 @@ class Run {
 
     // He stumbles and drops some cookies. It never spoils a jump.
     protected hitByJunk(fromX: number) {
+        if (this.shrink()) return
         this.safe = 1.2
         if (this.rush > 0) return
         this.cookies = Math.max(0, this.cookies - 2)
@@ -670,6 +706,7 @@ class Run {
     }
 
     protected moveSanta(dt: number, m: number) {
+        this.grow = Math.max(0, this.grow - dt)
         const rushing = this.rush > 0
         const sure = this.boots > 0         // boots grip anything
         const on = this.on
@@ -818,7 +855,7 @@ class Run {
     }
 
     protected burn() {
-        if (this.ringBell()) this.vy = -JUMP
+        if (this.shrink() || this.ringBell()) this.vy = -JUMP
         else this.ending = "BURNED!"
     }
 
@@ -879,7 +916,7 @@ class Run {
     }
 
     protected keepTreat(t: Treat): boolean {
-        if (Math.abs(t.x - this.x) < 8 && t.y > this.y - 19 && t.y < this.y + 4) {
+        if (Math.abs(t.x - this.x) < 8 + this.extra() && t.y > this.y - this.tall() - 4 && t.y < this.y + 4) {
             this.gobble(t.food)
             this.play(Sound.Eat)
             return false
@@ -889,6 +926,7 @@ class Run {
 
     gobble(food: Food) {
         if (food == Food.Umbrella) this.openUmbrella()
+        else if (food == Food.Chocolate) this.growBig()
         else this.eat(food == Food.Milk ? FULL : 1)
     }
 

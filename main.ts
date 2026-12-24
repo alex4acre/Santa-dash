@@ -201,7 +201,8 @@ function harder(by: number) {
 // The music for each campaign level, and for each part of the game
 const TUNES = [Songs.WeWishYou, Songs.JingleBells, Songs.DeckTheHalls, Songs.WeWishYou, Songs.JingleBells,
     Songs.DeckTheHalls, Songs.SugarPlum, Songs.WeWishYou, Songs.SugarPlum, Songs.JingleBells,
-    Songs.GodRestYe, Songs.GodRestYe, Songs.GodRestYe, Songs.GodRestYe]
+    Songs.GodRestYe, Songs.GodRestYe, Songs.GodRestYe, Songs.GodRestYe,
+    Songs.UpOnTheHousetop, Songs.UpOnTheHousetop, Songs.JingleBells, Songs.UpOnTheHousetop]
 
 function song(): Song {
     if (at == Screen.Playing) {
@@ -292,7 +293,8 @@ function drawTitle(t: Image) {
 
 const TIPS = ["DROP AS YOU JUMP OVER", "UP THROWS YOUR HAT", "FLY WITH UP AND DOWN", "HOLD A TO RIDE WIND", "TAP A IN THE LIGHTS", "HE HAS A HARD HEAD",
     "NUTS ROLL. JUMP THEM", "RATS NEVER STOP", "ALMOST THERE!", "BUMP HIM AS HE RESTS",
-    "CATCH THAT MISER", "SLIDE AFTER HIM", "WATCH FOR MONEY BAGS", "CORNER HIM!"]
+    "CATCH THAT MISER", "SLIDE AFTER HIM", "WATCH FOR MONEY BAGS", "CORNER HIM!",
+    "GET CHOCOLATE MILK!", "GIANTS HIT HARDER", "JUMP THE BIG NUTS", "BEAT HIS ARMY FIRST"]
 
 function drawCampaign(t: Image) {
     const q = run as Quest
@@ -315,7 +317,7 @@ function drawCampaign(t: Image) {
         Draw.centered(t, "TRY LEVEL " + (level + 1) + " AGAIN", 44, 1, image.font5)
     } else {
         Draw.centered(t, "YOU DID IT!", 18, 1, big)
-        Draw.centered(t, "SCROOGE IS NICE NOW", 34, 5, image.font5)
+        Draw.centered(t, "THE ROBOT IS SCRAP", 34, 5, image.font5)
         Draw.centered(t, "CHRISTMAS IS SAVED", 44, 1, image.font5)
     }
     if (settled()) Draw.centered(t, "PRESS A", 60, 1, image.font5)

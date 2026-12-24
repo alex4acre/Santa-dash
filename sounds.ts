@@ -75,7 +75,12 @@ namespace Sounds {
         else if (s == Sound.Catch) notes(triangle, [784, 1047], 45)
         else if (s == Sound.Crack) again(noise, 3000, 800, 30, 60, 2)
         else if (s == Sound.Hey) again(saw, 190, 300, 120, 170, 2)
-        else if (s == Sound.Burn) blip(noise, 3500, 400, 450)
+        else if (s == Sound.Grow) notes(square, [262, 330, 392, 523, 392, 523, 659, 784], 55)
+        else if (s == Sound.Shrink) notes(square, [784, 587, 440, 294], 60)
+        else if (s == Sound.Steam) {
+            blip(noise, 5000, 3500, 700)
+            again(triangle, 1900, 2300, 90, 100, 5)
+        } else if (s == Sound.Burn) blip(noise, 3500, 400, 450)
         else again(noise, 240, 90, 130, 140, 3)     // Rumble
     }
 }

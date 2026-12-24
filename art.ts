@@ -251,6 +251,8 @@ namespace Art {
             . d d d d d .
         `
     ]
+    export const CHOCOLATE = MILK.clone()
+    CHOCOLATE.replace(1, 14)
     export const NUT = img`
         . d d d .
         d d e d d
@@ -304,6 +306,16 @@ namespace Art {
         . . . 7 7 7 7 7 7 . .
         . . . c c . c c . . .
         . . f f f . f f . . .
+    `
+    // A lump of coal from Robot Santa, big enough to see at night
+    const COAL_LUMP = img`
+        . . b b b . .
+        . b f f a b .
+        b f a f f f b
+        b f f f a f b
+        b f f f f f b
+        . b f a f b .
+        . . b b b . .
     `
     // Santa's hat, spinning
     export const THROWN = img`
@@ -472,6 +484,53 @@ namespace Art {
     }
     export const THROWN_GREEN = THROWN.clone()
     THROWN_GREEN.replace(2, 7)
+    JUNK.push(COAL_LUMP)
+
+    // One and a half times as big
+    function bigger(p: Image): Image {
+        const q = image.create(p.width * 3 >> 1, p.height * 3 >> 1)
+        for (let x = 0; x < q.width; x++) for (let y = 0; y < q.height; y++)
+            q.setPixel(x, y, p.getPixel(Math.idiv(x * 2, 3), Math.idiv(y * 2, 3)))
+        return q
+    }
+    // A nutcracker made of metal, with a glowing eye and a wind-up key on his back
+    const MACHINE = bigger(NUTCRACKER)
+    MACHINE.replace(13, 10)
+    MACHINE.fillRect(6, 9, 2, 2, 5)
+    MACHINE.fillRect(14, 17, 2, 1, 5)
+
+    // Robot Santa, facing right. His head comes off, so it can spin.
+    const metal = right[0][0].clone()
+    metal.replace(13, 10)
+    metal.replace(14, 11)
+    metal.setPixel(9, 4, 5)
+    metal.setPixel(8, 4, 2)
+    metal.setPixel(7, 12, 5)
+    metal.setPixel(9, 12, 5)
+    function part(head: boolean): Image {
+        const p = metal.clone()
+        for (let x = 0; x < 16; x++) for (let y = 0; y < 16; y++)
+            if ((y < 5 || y < 9 && x > 4) != head) p.setPixel(x, y, 0)
+        return p.doubled()
+    }
+    export const ROBOT_BODY = part(false)
+    // gold shoulders, rivets, a panel with lights and steel legs
+    ROBOT_BODY.replace(14, 11)
+    ROBOT_BODY.fillRect(8, 18, 4, 2, 5)
+    ROBOT_BODY.fillRect(20, 18, 4, 2, 5)
+    ROBOT_BODY.fillRect(13, 20, 7, 5, 12)
+    ROBOT_BODY.fillRect(14, 21, 2, 2, 7)
+    ROBOT_BODY.fillRect(17, 21, 2, 2, 5)
+    ROBOT_BODY.fillRect(14, 24, 5, 1, 9)
+    for (let y = 27; y < 30; y++) for (let x = 0; x < 32; x++) if (ROBOT_BODY.getPixel(x, y) == 2) ROBOT_BODY.setPixel(x, y, 11)
+    const face = part(true)
+    // a steel jaw in place of the beard
+    for (let y = 9; y < 18; y++) for (let x = 0; x < 32; x++) if (face.getPixel(x, y) == 1) face.setPixel(x, y, y % 3 == 2 ? 12 : 11)
+    const behind = face.clone()
+    behind.replace(10, 11)
+    behind.replace(5, 11)
+    export const ROBOT_HEADS = [face, behind, mirror(face), mirror(behind)]
+
     export const HAT_GREEN = HAT.clone()
     HAT_GREEN.replace(2, 7)
     export const SLEIGH_LEFT = mirror(SLEIGH)
@@ -484,6 +543,6 @@ namespace Art {
     export const BIG_GRUMP_RIGHT = GRUMP_RIGHT.doubled()
     const KING = RAT_KING.doubled()
     // in the order of Kind, in quest.ts
-    export const foesLeft = [GRUMP, BIG_GRUMP, NUTCRACKER, RAT, KING, SCROOGE, SCROOGE]
-    export const foesRight = [GRUMP_RIGHT, BIG_GRUMP_RIGHT, mirror(NUTCRACKER), mirror(RAT), mirror(KING), mirror(SCROOGE), mirror(SCROOGE)]
+    export const foesLeft = [GRUMP, BIG_GRUMP, NUTCRACKER, RAT, KING, SCROOGE, SCROOGE, MACHINE]
+    export const foesRight = [GRUMP_RIGHT, BIG_GRUMP_RIGHT, mirror(NUTCRACKER), mirror(RAT), mirror(KING), mirror(SCROOGE), mirror(SCROOGE), mirror(MACHINE)]
 }

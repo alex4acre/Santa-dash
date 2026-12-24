@@ -21,7 +21,7 @@ class Racer extends Run {
     constructor(public number: number, hard: number) { super(true, false, true, hard) }
 
     protected burn() {
-        if (this.floating) this.vy = -JUMP
+        if (this.floating || this.shrink()) this.vy = -JUMP
         else this.hurt = "BURNED!"
     }
 
@@ -69,6 +69,7 @@ class Racer extends Run {
         this.away = AWAY_TIME
         this.rush = 0
         this.umbrella = 0
+        this.might = 0
         this.hat = false
         this.sliding = false
         this.floating = false

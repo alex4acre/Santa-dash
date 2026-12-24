@@ -19,14 +19,15 @@ const NUT_SPEED = 78
 const RAT_SPEED = 42
 const FLEE_SPEED = 150          // Scrooge, running away
 const BAG = 3                   // the kind of junk that is a money bag
+const COAL = 4
 const CHARGE = [105, 125, 145]  // how fast the Rat King charges
 
 // Everybody who is after Santa. Jumping on one takes 2 health, a present 2 and the hat 1.
 // Scrooge comes twice: as a Miser he runs away, and at the end he has to fight.
-enum Kind { Grump, BigGrump, Nutcracker, Rat, RatKing, Miser, Scrooge }
-const HEALTH = [1, 6, 4, 1, 10, 99, 6]
-const TALL = [13, 26, 18, 7, 27, 18, 18]
-const WIDE = [8, 14, 7, 7, 15, 7, 7]      // from the middle to the side
+enum Kind { Grump, BigGrump, Nutcracker, Rat, RatKing, Miser, Scrooge, GiantNutcracker, RobotSanta }
+const HEALTH = [1, 6, 4, 1, 10, 99, 6, 4, 10]
+const TALL = [13, 26, 18, 7, 27, 18, 18, 26, 27]
+const WIDE = [8, 14, 7, 7, 15, 7, 7, 9, 13]      // from the middle to the side
 enum Mood { Walk, Ready, Charge, Tired }
 
 class Foe {
@@ -40,12 +41,13 @@ class Foe {
     big: boolean                // a boss, who has to be beaten to finish
     mood = Mood.Walk            // only for the Rat King and Scrooge
     fleeing = false
+    called = false              // Robot Santa has called for help
     bags = 3                    // money bags left before Scrooge has to rest
     clock = 1.5                 // seconds until his mood changes
     constructor(public x: number, public home: Roof, public kind: Kind) {
         this.y = home.top(x)
         this.health = HEALTH[kind]
-        this.big = kind == Kind.BigGrump || kind == Kind.RatKing || kind == Kind.Scrooge
+        this.big = kind == Kind.BigGrump || kind == Kind.RatKing || kind == Kind.Scrooge || kind == Kind.RobotSanta
     }
     height() { return TALL[this.kind] }
     reach() { return WIDE[this.kind] }
@@ -204,6 +206,9 @@ class Quest extends Run {
         else if (c == "r") this.foes.push(new Foe(x, r, Kind.Rat))
         else if (c == "x") this.foes.push(new Foe(x, r, Kind.Miser))
         else if (c == "X") this.foes.push(new Foe(x, r, Kind.Scrooge))
+        else if (c == "M") this.treats.push(new Treat(x, y - 14, Food.Chocolate))
+        else if (c == "N") this.foes.push(new Foe(x, r, Kind.GiantNutcracker))
+        else if (c == "Z") this.foes.push(new Foe(x, r, Kind.RobotSanta))
         else if (c == "R") this.foes.push(new Foe(x, r, Kind.RatKing))
         else if (c == "l") this.tangles.push(new Tangle(x, y))
         else if (c == "m") this.treats.push(new Treat(x, y - 14, Food.Milk))
@@ -324,7 +329,7 @@ class Quest extends Run {
     protected hurt(fromX: number) {
         if (this.safe > 0 || this.ending) return
         this.safe = SAFE
-        if (this.ringBell()) return
+        if (this.shrink() || this.ringBell()) return
         this.milk--
         this.play(Sound.Hurt)
         for (let i = 0; i < 6; i++) this.dust(this.x, this.y - 8, 1)
@@ -447,6 +452,7 @@ class Quest extends Run {
         if (g.kind == Kind.Rat) this.moveRat(g, dt)
         else if (near) {
             if (g.kind == Kind.RatKing) this.moveKing(g, dx, dt)
+            else if (g.kind == Kind.RobotSanta) this.moveRobot(g, target, dt)
             else if (g.kind == Kind.Miser) this.moveMiser(g, target, dt)
             else if (g.kind == Kind.Scrooge) this.moveScrooge(g, target, dt)
             else {
@@ -466,13 +472,14 @@ class Quest extends Run {
     }
 
     private moveThrower(g: Foe, dt: number) {
-        const nuts = g.kind == Kind.Nutcracker
-        this.once(g.big ? "BUMP HIS HEAD 3 TIMES!" : nuts ? "BUMP NUTCRACKERS TWICE" : "A GRUMP! JUMP ON HIM")
+        const machine = g.kind == Kind.GiantNutcracker
+        const nuts = machine || g.kind == Kind.Nutcracker
+        this.once(g.big ? "BUMP HIS HEAD 3 TIMES!" : machine ? "GIANT NUTCRACKER MACHINE!" : nuts ? "BUMP NUTCRACKERS TWICE" : "A GRUMP! JUMP ON HIM")
         g.throwing -= dt
         if (g.throwing <= 0 && g.hurt <= 0) {
             g.throwing = THROW_WAIT[this.hard] * (g.big ? 0.74 : 1)
             this.play(nuts ? Sound.Crack : Sound.Throw)
-            if (nuts) this.canes.push(new Cane(g.x + g.face * 6, g.y - 6, g.face * NUT_SPEED, 0, g.home))
+            if (nuts) this.canes.push(new Cane(g.x + g.face * (g.reach() - 1), g.y - 6, g.face * NUT_SPEED, 0, g.home))
             else this.canes.push(new Cane(g.x, g.y - 8, g.face * 105, -g.face * 105))
         }
         // nutcrackers march, but stand still to crack a nut
@@ -513,6 +520,43 @@ class Quest extends Run {
             rat.face = -g.face
             rat.hurt = 0.8
             this.foes.push(rat)
+        }
+    }
+
+    // ------------------------------------------------------------ Robot Santa
+    // He throws coal from behind his army. When the army is gone he overheats: steam
+    // comes out of his ears, his head spins, he charges, and then he has to cool down.
+    private moveRobot(g: Foe, target: Quest, dt: number) {
+        const dx = target.x - g.x
+        this.once("ROBOT SANTA AND HIS ARMY!")
+        const army = this.foes.some(f => f.kind == Kind.GiantNutcracker && f.home == g.home)
+        if (g.mood == Mood.Walk) {
+            if (Math.abs(dx) > 4) g.face = dx < 0 ? -1 : 1
+            g.throwing -= dt
+            if (g.throwing <= 0) {
+                g.throwing = THROW_WAIT[this.hard]
+                const aim = clamp((dx + target.vx * 0.5 + between(-28, 28)) / 0.85, -135, 135)
+                this.junk.push(new Junk(g.x + g.face * 12, g.y - 20, aim, COAL))
+                this.play(Sound.Throw)
+            }
+            if (army) return
+            this.walk(g, 24, dt)
+        } else if (g.mood == Mood.Charge) this.walk(g, CHARGE[this.hard] * 0.9, dt)
+        g.clock -= dt
+        if (g.clock > 0) return
+        g.mood = (g.mood + 1) % 4
+        g.clock = [1.8, 0.9, 1.1, 1.8][g.mood]
+        if (g.mood == Mood.Ready) {
+            g.face = dx < 0 ? -1 : 1
+            this.play(Sound.Steam)
+        } else if (g.mood == Mood.Walk && !g.called && g.health <= HEALTH[g.kind] / 2) {
+            // one more machine drops out of the sky, away from Santa
+            g.called = true
+            const far = target.x < (g.home.x + g.home.end()) / 2 ? g.home.end() - 40 : g.home.x + 40
+            const help = new Foe(far, g.home, Kind.GiantNutcracker)
+            help.y = -20
+            this.foes.push(help)
+            this.tell("HE CALLED ANOTHER ONE!")
         }
     }
 
@@ -615,13 +659,13 @@ class Quest extends Run {
         if (g.health <= 0) return
         const dx = this.x - g.x
         const top = g.y - g.height()
-        if (this.riding() || Math.abs(dx) > g.reach() || this.y < top || this.y - 14 > g.y) return
+        if (this.riding() || Math.abs(dx) > g.reach() + this.extra() || this.y < top || this.y - 14 > g.y) return
         if (this.vy > 20 && this.y < top + 9) {
             this.vy = -140
             this.on = null
             this.ledge = 0
-            this.strike(g, 2)
-        } else if (g.hurt <= 0 && !g.fleeing && g.kind < Kind.Miser) this.hurt(g.x)      // Scrooge never touches anybody
+            this.strike(g, this.giant() ? 4 : 2)
+        } else if (g.hurt <= 0 && !g.fleeing && g.kind != Kind.Miser && g.kind != Kind.Scrooge) this.hurt(g.x)      // Scrooge never touches anybody
     }
 
     private strike(g: Foe, damage: number) {
@@ -637,16 +681,23 @@ class Quest extends Run {
         g.health -= damage
         g.hurt = 0.9
         this.play(Sound.Stomp)
-        const color = [7, 7, 2, 10, 10, 5, 5][g.kind]
+        const color = [7, 7, 2, 10, 10, 5, 5, 2, 14][g.kind]
         for (let i = 0; i < 8; i++) this.dust(g.x, g.y - 8, i % 2 ? color : 1)
         if (g.health > 0) {
-            if (g.kind == Kind.RatKing || g.kind == Kind.Scrooge) {
+            if (g.big && g.kind != Kind.BigGrump) {
                 // halfway through he drops some milk
                 const half = HEALTH[g.kind] / 2
                 if (g.health <= half && g.health + damage > half)
                     this.treats.push(new Treat(g.home.x + g.home.w / 2, g.home.top(g.home.x + g.home.w / 2) - 14, Food.Milk))
                 if (g.kind == Kind.Scrooge) {
                     this.leap(g)
+                    return
+                }
+                if (g.kind == Kind.RobotSanta) {
+                    // that made him overheat
+                    g.mood = Mood.Ready
+                    g.clock = 0.9
+                    this.play(Sound.Steam)
                     return
                 }
                 // he bolts for the far side of the roof, out from under Santa
@@ -658,7 +709,12 @@ class Quest extends Run {
         }
         this.eat(2)
         if (g.kind == Kind.BigGrump) this.tell("BIG GRUMP IS BEATEN!")
-        else if (g.kind == Kind.Scrooge) {
+        else if (g.kind == Kind.RobotSanta) {
+            this.tell("ROBOT SANTA IS SCRAP!")
+            this.play(Sound.Burn)
+            for (let i = 0; i < 24; i++) this.dust(g.x + between(-12, 12), g.y - between(4, 28), [2, 5, 14, 10][i % 4])
+            for (const f of this.foes) if (f.kind == Kind.GiantNutcracker) f.health = 0      // no more orders
+        } else if (g.kind == Kind.Scrooge) {
             this.tell("BLESS US, EVERY ONE!")
             this.play(Sound.Magic)
         } else if (g.kind == Kind.RatKing) {
@@ -679,7 +735,7 @@ class Quest extends Run {
 
     private touchCane(c: Cane): boolean {
         if (this.riding() || this.safe > 0) return false
-        if (Math.abs(c.x - this.x) >= 7 || c.y <= this.y - 15 || c.y >= this.y + 2) return false
+        if (Math.abs(c.x - this.x) >= 7 + this.extra() || c.y <= this.y - this.tall() || c.y >= this.y + 2) return false
         this.hurt(c.x)
         return true
     }
@@ -784,6 +840,7 @@ class Quest extends Run {
         if (food == Food.Cookie) this.eat(1)
         else if (food == Food.Milk) this.milk = Math.min(this.maxMilk, this.milk + 2)
         else if (food == Food.Umbrella) this.openUmbrella()
+        else if (food == Food.Chocolate) this.growBig()
         else this.fuel = Math.min(FUEL, this.fuel + 4)
     }
 
@@ -795,7 +852,7 @@ class Quest extends Run {
             this.ending = "LEVEL CLEAR!"
         } else if (this.nag <= 0) {
             this.nag = 3
-            this.tell(left > 0 ? left + " MORE TO DELIVER!" : "BEAT " + (this.foes.some(g => g.kind == Kind.Scrooge) ? "SCROOGE!" : this.foes.some(g => g.kind == Kind.RatKing) ? "THE RAT KING!" : "THE BIG GRUMP!"))
+            this.tell(left > 0 ? left + " MORE TO DELIVER!" : "BEAT " + (this.foes.some(g => g.kind == Kind.RobotSanta) ? "ROBOT SANTA!" : this.foes.some(g => g.kind == Kind.Scrooge) ? "SCROOGE!" : this.foes.some(g => g.kind == Kind.RatKing) ? "THE RAT KING!" : "THE BIG GRUMP!"))
         }
     }
 }

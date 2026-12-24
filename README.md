@@ -40,6 +40,11 @@ stumble and drop two cookies. Jump on his head, or hit him with Santa's hat, to 
 him down for a while. Drop a present on him and he goes back to bed for good
 and leaves you some milk.
 
+## Chocolate milk
+
+It turns Santa into a giant, in every game. He stomps twice as hard, and the bar over
+his head takes three hits before he is small again. He is too big for the bonus rooms.
+
 ## Bonus rooms
 
 Some chimneys are secret ways in, and nothing shows which. Stand on one, hold
@@ -104,13 +109,17 @@ reach the flag to clear a level. Your progress is saved.
   of it, and until it is back he has no parachute.
 - **Nutcrackers** march and crack nuts that roll along the roof. Jump over the nuts.
   Two jumps on the head or four hats beat one.
-- **The Rat King** is the last boss. He shakes, charges, and then has to rest, and he
+- **The Rat King** is a boss. He shakes, charges, and then has to rest, and he
   calls little rats. Five jumps on his crown beat him,
   and he drops milk halfway.
 - **Scrooge** throws money bags, but he runs away as soon as you get close. Hit him
-  first and he drops his cookies. At the end of the last level he can't run any more.
+  first and he drops his cookies. At the end of level 14 he can't run any more.
   He jumps over you when he is cornered, and stops to count his money when he is out
   of bags. Three jumps on his hat change his mind about Christmas.
+- **Giant nutcracker machines** take two jumps, or one from a giant Santa.
+- **Robot Santa** is the last boss. He throws coal from behind his machines. Without them
+  he overheats: steam comes out of his ears, his head spins, and he charges. Get him
+  while he cools down. Five jumps, and halfway he calls another machine.
 - **Tangled lights** hold you until you tap A four times.
 - **The sleigh** runs on carrots. Fly with the arrows, grab more carrots, and
   dodge the geese: they knock carrots loose. Press A to hop off. It goes back to

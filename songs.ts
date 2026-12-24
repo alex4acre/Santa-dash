@@ -56,6 +56,13 @@ namespace Songs {
         B4:2 C5:2 D5:2 E5:2 | B4:2 A4:2 G4:2 F#4:2 | E4:6 E4:2`,
         "Em Em C,Am B Em Em C,Am B Am G Em Am G,Em Em,B Em Am G Em,B Em")
 
+    // Benjamin Hanby, 1864
+    export const UpOnTheHousetop = new Song(184, 4, 2, true, `
+        D5:3 E5 D5:2 B4:2 | G4:2 B4:2 D5:4 | E5:2 E5:2 D5:2 B4:2 | A4:2 D5:2 B4:4 |
+        D5:3 E5 D5:2 B4:2 | G4:2 B4:2 D5:4 | E5:2 E5:2 D5:2 B4:2 | A4:2 D5:2 G4:4 |
+        C5:2 C5:2 E5:4 | D5:2 D5 D5 B4:4 | A4:2 A4:2 C5:4 | B4:2 B4 B4 D5:4`,
+        "G G C,G D,G G G C,G D,G C G D G")
+
     // Franz Gruber, 1818
     export const SilentNight = new Song(100, 3, 2, false, `
         G4:3 A4 G4:2 | E4:6 | G4:3 A4 G4:2 | E4:6 | D5:4 D5:2 | B4:6 | C5:4 C5:2 | G4:6 |

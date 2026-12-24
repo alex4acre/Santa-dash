@@ -188,6 +188,19 @@ namespace Draw {
         if (run.bareHead) art = run.face > 0 ? Art.bareRight : Art.bareLeft
         if (run.rush > 0 && !run.house) for (let i = 1; i < 4; i++)
             t.fillRect(x + 8 - run.face * (6 + i * 6), y + 1 + i * 3, 5, 1, i % 2 ? 5 : 1)
+        // he flickers between small and big while he grows
+        const giant = run.giant() && !run.riding() && (run.grow <= 0 || Math.floor(run.grow * 14) % 2 == 0)
+        if (giant) {
+            t.drawTransparentImage(art[who][frame].doubled(), x - 8, y - 16)
+            if (run.gliding()) t.drawTransparentImage(Art.UMBRELLA.doubled(), x - 7, y - 32)
+            else if (run.hat) t.drawTransparentImage((who ? Art.HAT_GREEN : Art.HAT).doubled(), x - 7, y - 30)
+            // his own bar: one block of chocolate for each hit he can take
+            for (let i = 0; i < GIANT_HITS; i++) {
+                t.fillRect(x - 2 + i * 7, y - (run.gliding() ? 39 : 24), 6, 5, 1)
+                t.fillRect(x - 1 + i * 7, y - (run.gliding() ? 38 : 23), 4, 3, i < run.might ? 14 : 15)
+            }
+            return
+        }
         t.drawTransparentImage(art[who][frame], x, y)
         if (run.riding() || run.house) return
         if (run.gliding()) t.drawTransparentImage(Art.UMBRELLA, x + 1, y - 8)
@@ -329,7 +342,7 @@ namespace Draw {
         houses(t, cam, 0.32, 42, 97, 11, true)
         for (const r of run.roofs) house(t, run, r, cam)
         for (const c of run.treats) {
-            const p = c.food == Food.Milk ? Art.MILK : c.food == Food.Carrot ? Art.CARROT : c.food == Food.Umbrella ? Art.UMBRELLA : Art.COOKIE
+            const p = c.food == Food.Milk ? Art.MILK : c.food == Food.Carrot ? Art.CARROT : c.food == Food.Umbrella ? Art.UMBRELLA : c.food == Food.Chocolate ? Art.CHOCOLATE : Art.COOKIE
             t.drawTransparentImage(p, Math.round(c.x - cam) - (p.width >> 1), Math.round(c.y + Math.sin(run.time * 4 + c.x)) - 3)
         }
         for (const o of run.owners) homeowner(t, o, cam)
@@ -364,8 +377,26 @@ namespace Draw {
         }
     }
 
+    function robot(t: Image, q: Quest, g: Foe, x: number, y: number) {
+        const hot = g.mood == Mood.Ready || g.mood == Mood.Charge
+        const shake = g.mood == Mood.Ready ? Math.floor(q.time * 20) % 2 * 2 - 1 : 0
+        const side = g.face > 0 ? 0 : 2
+        // his head goes all the way around when he is hot
+        const turn = hot ? Math.floor(q.time * 11) % 4 : side
+        const left = x - 16 + shake
+        t.drawTransparentImage(g.face > 0 ? Art.ROBOT_BODY : Art.mirror(Art.ROBOT_BODY), left, y - 31)
+        t.drawTransparentImage(Art.ROBOT_HEADS[turn], left, y - 31 + (hot ? Math.floor(q.time * 16) % 2 : 0))
+        if (hot || g.mood == Mood.Tired) for (let i = 0; i < 8; i++) {
+            // steam out of both ears
+            const u = (q.time * (hot ? 2.2 : 1) + i / 8) % 1
+            const way = i % 2 ? 1 : -1
+            t.fillCircle(x + way * (11 + u * 14), y - 23 - u * u * 14, 1 + u * 3, i % 4 < 2 ? 1 : 9)
+        }
+        else if (g.throwing < 0.45) t.drawTransparentImage(Art.JUNK[COAL], x + g.face * 14 - 3, y - 30)
+    }
+
     function foe(t: Image, q: Quest, g: Foe, cam: number) {
-        const p = (g.face < 0 ? Art.foesLeft : Art.foesRight)[g.kind]
+        const p = g.kind == Kind.RobotSanta ? Art.ROBOT_BODY : (g.face < 0 ? Art.foesLeft : Art.foesRight)[g.kind]
         let x = Math.round(g.x - cam)
         const y = Math.round(g.y)
         if (g.big && g.health < HEALTH[g.kind]) {
@@ -373,10 +404,14 @@ namespace Draw {
             t.fillRect(x - 12, y - p.height - 5, Math.ceil(24 * g.health / HEALTH[g.kind]), 1, 2)
         }
         if (g.hurt > 0 && Math.floor(q.time * 14) % 2) return
+        if (g.kind == Kind.RobotSanta) {
+            robot(t, q, g, x, y)
+            return
+        }
         // the Rat King shakes just before he charges
         if (g.mood == Mood.Ready) x += Math.floor(q.time * 20) % 2 * 2 - 1
         t.drawTransparentImage(p, x - (p.width >> 1), y - p.height)
-        if (g.kind >= Kind.Miser) {
+        if (g.kind == Kind.Miser || g.kind == Kind.Scrooge) {
             // he lifts a money bag before he throws, and counts coins when he rests
             if (g.mood == Mood.Tired) for (let i = 0; i < 3; i++) {
                 const u = (q.time * 1.5 + i / 3) % 1
@@ -390,7 +425,8 @@ namespace Draw {
         }
         if (g.kind == Kind.Rat || g.kind == Kind.RatKing || g.throwing >= 0.4) return
         // he lifts a cane just before he throws it, and a nutcracker opens his mouth
-        if (g.kind == Kind.Nutcracker) t.fillRect(x + (g.face < 0 ? -2 : -1), y - 10, 4, 3, 15)
+        if (g.kind == Kind.GiantNutcracker) t.fillRect(x + (g.face < 0 ? -4 : -1), y - 15, 6, 4, 15)
+        else if (g.kind == Kind.Nutcracker) t.fillRect(x + (g.face < 0 ? -2 : -1), y - 10, 4, 3, 15)
         else t.drawTransparentImage(Art.CANE, x + g.face * 6 - 2, y - g.height() - 5)
     }
 
