@@ -217,7 +217,7 @@ namespace Art {
             . . 2 2 2 2 2 2 . . .
         `
     ]
-    // A slipper, a frying pan and an alarm clock
+    // A slipper, a frying pan, an alarm clock and one of Scrooge's money bags
     export const JUNK = [
         img`
             . . . . 3 3 .
@@ -240,6 +240,15 @@ namespace Art {
             . 2 1 1 1 2 .
             . . 2 2 2 . .
             . f . . . f .
+        `,
+        img`
+            . . e e . . .
+            . . 5 5 5 . .
+            . d d d d d .
+            d d d f d d d
+            d d f f f d d
+            d d d f d d d
+            . d d d d d .
         `
     ]
     export const NUT = img`
@@ -274,6 +283,27 @@ namespace Art {
         . . . . a a a 2 2 2 2 2 . 3 .
         . . . . a a a a 2 2 2 2 3 . .
         . . . . 3 3 . 3 3 1 1 1 . . .
+    `
+    // Top hat, white whiskers, long coat and a scarf, facing left
+    export const SCROOGE = img`
+        . . . f f f f f . . .
+        . . . f f f f f . . .
+        . . . f f f f f . . .
+        . . . 4 4 4 4 4 . . .
+        . . f f f f f f f . .
+        . . . d d d d 1 . . .
+        . . 1 f d f d 1 1 . .
+        . d d d d d d 1 1 . .
+        . . . 1 f f d 1 . . .
+        . . . 2 2 2 2 2 . . .
+        . . 7 7 2 7 7 7 7 . .
+        . 7 7 7 2 7 7 7 7 7 .
+        . 7 . 7 5 7 7 7 . 7 .
+        . d . 7 7 7 7 7 . d .
+        . . . 7 5 7 7 7 7 . .
+        . . . 7 7 7 7 7 7 . .
+        . . . c c . c c . . .
+        . . f f f . f f . . .
     `
     // Santa's hat, spinning
     export const THROWN = img`
@@ -454,6 +484,6 @@ namespace Art {
     export const BIG_GRUMP_RIGHT = GRUMP_RIGHT.doubled()
     const KING = RAT_KING.doubled()
     // in the order of Kind, in quest.ts
-    export const foesLeft = [GRUMP, BIG_GRUMP, NUTCRACKER, RAT, KING]
-    export const foesRight = [GRUMP_RIGHT, BIG_GRUMP_RIGHT, mirror(NUTCRACKER), mirror(RAT), mirror(KING)]
+    export const foesLeft = [GRUMP, BIG_GRUMP, NUTCRACKER, RAT, KING, SCROOGE, SCROOGE]
+    export const foesRight = [GRUMP_RIGHT, BIG_GRUMP_RIGHT, mirror(NUTCRACKER), mirror(RAT), mirror(KING), mirror(SCROOGE), mirror(SCROOGE)]
 }

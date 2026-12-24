@@ -107,6 +107,10 @@ reach the flag to clear a level. Your progress is saved.
 - **The Rat King** is the last boss. He shakes, charges, and then has to rest, and he
   calls little rats. Five jumps on his crown beat him,
   and he drops milk halfway.
+- **Scrooge** throws money bags, but he runs away as soon as you get close. Hit him
+  first and he drops his cookies. At the end of the last level he can't run any more.
+  He jumps over you when he is cornered, and stops to count his money when he is out
+  of bags. Three jumps on his hat change his mind about Christmas.
 - **Tangled lights** hold you until you tap A four times.
 - **The sleigh** runs on carrots. Fly with the arrows, grab more carrots, and
   dodge the geese: they knock carrots loose. Press A to hop off. It goes back to

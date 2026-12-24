@@ -539,7 +539,8 @@ class Run {
         this.junk = this.junk.filter(j => {
             if (j.y > 130) return false
             for (const r of this.roofs) if (j.vy > 0 && j.x > r.x && j.x < r.end() && j.y > r.top(j.x) && j.y < r.top(j.x) + 12) {
-                for (let i = 0; i < 3; i++) this.dust(j.x, j.y, 1)
+                // a money bag bursts
+                for (let i = 0; i < 4; i++) this.dust(j.x, j.y, j.kind == 3 ? 5 : 1)
                 return false
             }
             return true

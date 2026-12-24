@@ -17,13 +17,16 @@ const HAT_SPEED = 190
 const HAT_OUT = 0.36            // seconds until the hat turns around
 const NUT_SPEED = 78
 const RAT_SPEED = 42
+const FLEE_SPEED = 150          // Scrooge, running away
+const BAG = 3                   // the kind of junk that is a money bag
 const CHARGE = [105, 125, 145]  // how fast the Rat King charges
 
 // Everybody who is after Santa. Jumping on one takes 2 health, a present 2 and the hat 1.
-enum Kind { Grump, BigGrump, Nutcracker, Rat, RatKing }
-const HEALTH = [1, 6, 4, 1, 10]
-const TALL = [13, 26, 18, 7, 27]
-const WIDE = [8, 14, 7, 7, 15]      // from the middle to the side
+// Scrooge comes twice: as a Miser he runs away, and at the end he has to fight.
+enum Kind { Grump, BigGrump, Nutcracker, Rat, RatKing, Miser, Scrooge }
+const HEALTH = [1, 6, 4, 1, 10, 99, 6]
+const TALL = [13, 26, 18, 7, 27, 18, 18]
+const WIDE = [8, 14, 7, 7, 15, 7, 7]      // from the middle to the side
 enum Mood { Walk, Ready, Charge, Tired }
 
 class Foe {
@@ -35,12 +38,14 @@ class Foe {
     health: number
     y: number
     big: boolean                // a boss, who has to be beaten to finish
-    mood = Mood.Walk            // only for the Rat King
+    mood = Mood.Walk            // only for the Rat King and Scrooge
+    fleeing = false
+    bags = 3                    // money bags left before Scrooge has to rest
     clock = 1.5                 // seconds until his mood changes
     constructor(public x: number, public home: Roof, public kind: Kind) {
         this.y = home.top(x)
         this.health = HEALTH[kind]
-        this.big = kind == Kind.BigGrump || kind == Kind.RatKing
+        this.big = kind == Kind.BigGrump || kind == Kind.RatKing || kind == Kind.Scrooge
     }
     height() { return TALL[this.kind] }
     reach() { return WIDE[this.kind] }
@@ -197,6 +202,8 @@ class Quest extends Run {
         else if (c == "b") this.foes.push(new Foe(x, r, Kind.BigGrump))
         else if (c == "n") this.foes.push(new Foe(x, r, Kind.Nutcracker))
         else if (c == "r") this.foes.push(new Foe(x, r, Kind.Rat))
+        else if (c == "x") this.foes.push(new Foe(x, r, Kind.Miser))
+        else if (c == "X") this.foes.push(new Foe(x, r, Kind.Scrooge))
         else if (c == "R") this.foes.push(new Foe(x, r, Kind.RatKing))
         else if (c == "l") this.tangles.push(new Tangle(x, y))
         else if (c == "m") this.treats.push(new Treat(x, y - 14, Food.Milk))
@@ -431,11 +438,17 @@ class Quest extends Run {
         let target: Quest = this
         for (const s of this.santas()) if (Math.abs(s.x - g.x) < Math.abs(target.x - g.x)) target = s
         const dx = target.x - g.x
-        const near = Math.abs(dx) < (g.kind == Kind.RatKing ? 125 : 95) && Math.abs(target.y - g.y) < 45
+        const near = Math.abs(dx) < (g.kind >= Kind.RatKing ? 125 : 95) && Math.abs(target.y - g.y) < 45
         g.hurt -= dt
+        if (g.fleeing) {
+            this.flee(g, dt)
+            return
+        }
         if (g.kind == Kind.Rat) this.moveRat(g, dt)
         else if (near) {
             if (g.kind == Kind.RatKing) this.moveKing(g, dx, dt)
+            else if (g.kind == Kind.Miser) this.moveMiser(g, target, dt)
+            else if (g.kind == Kind.Scrooge) this.moveScrooge(g, target, dt)
             else {
                 g.face = dx < 0 ? -1 : 1
                 this.moveThrower(g, dt)
@@ -503,6 +516,101 @@ class Quest extends Run {
         }
     }
 
+    // ------------------------------------------------------------ Scrooge
+    // A money bag, high and slow, to where Santa is or a bit past him
+    private throwBag(g: Foe, target: Quest, past: number) {
+        const aim = clamp((target.x - g.x + target.vx * 0.5 + past) / 0.85, -135, 135)
+        this.junk.push(new Junk(g.x + g.face * 5, g.y - 14, aim, BAG))
+        this.play(Sound.Throw)
+    }
+
+    private moveMiser(g: Foe, target: Quest, dt: number) {
+        const dx = target.x - g.x
+        g.face = dx < 0 ? -1 : 1
+        this.once("IT'S SCROOGE!")
+        if (Math.abs(dx) < 50) {
+            this.scare(g)
+            return
+        }
+        g.throwing -= dt
+        if (g.throwing > 0) return
+        g.throwing = THROW_WAIT[this.hard] * 0.9
+        this.throwBag(g, target, between(-15, 15))
+    }
+
+    private scare(g: Foe) {
+        if (g.fleeing) return
+        g.fleeing = true
+        g.face = 1
+        g.vy = -150
+        this.tell("BAH! HUMBUG!")
+        this.play(Sound.Hey)
+    }
+
+    // He hops from roof to roof until he is off the screen.
+    private flee(g: Foe, dt: number) {
+        g.x += FLEE_SPEED * dt
+        g.vy += GRAVITY * dt
+        g.y += g.vy * dt
+        let ground = g.home.top(g.x)
+        for (const r of this.roofs) if (g.x > r.x && g.x < r.end()) {
+            g.home = r
+            ground = r.top(g.x)
+        }
+        if (g.y > ground && g.vy > 0) {
+            g.y = ground
+            g.vy = -150
+        }
+        if (g.x > this.view + 190) g.health = 0
+    }
+
+    // His last stand. He backs away and throws. Cornered, he jumps over Santa. When he
+    // is out of money bags he stops to count his money.
+    private moveScrooge(g: Foe, target: Quest, dt: number) {
+        const dx = target.x - g.x
+        this.once("SCROOGE'S LAST STAND!")
+        g.clock -= dt
+        if (g.mood == Mood.Charge) {
+            this.walk(g, 175, dt)
+            if (g.clock <= 0) g.mood = Mood.Walk
+            return
+        }
+        g.face = dx < 0 ? -1 : 1
+        if (g.mood == Mood.Tired) {
+            if (g.clock > 0) return
+            g.mood = Mood.Walk
+            g.bags = 3
+            g.throwing = 0.6
+            return
+        }
+        const was = g.x
+        if (Math.abs(dx) < 75) this.walk(g, -36, dt)
+        if (g.x == was && Math.abs(dx) < 45) {
+            this.leap(g)
+            return
+        }
+        g.throwing -= dt
+        if (g.throwing > 0) return
+        g.throwing = THROW_WAIT[this.hard] * 0.7
+        this.throwBag(g, target, between(-32, 32))
+        // with less than half his health left he throws two at a time
+        if (g.health <= HEALTH[g.kind] / 2) this.throwBag(g, target, target.x > g.x ? 55 : -55)
+        g.bags--
+        if (g.bags > 0) return
+        g.mood = Mood.Tired
+        g.clock = 3
+        this.once("HE'S COUNTING! GET HIM!")
+    }
+
+    // Over to the far side of the roof
+    private leap(g: Foe) {
+        g.face = g.x < (g.home.x + g.home.end()) / 2 ? 1 : -1
+        g.mood = Mood.Charge
+        g.clock = 0.85
+        g.vy = -200
+        this.play(Sound.Jump)
+    }
+
     private touchFoe(g: Foe) {
         if (g.health <= 0) return
         const dx = this.x - g.x
@@ -513,22 +621,34 @@ class Quest extends Run {
             this.on = null
             this.ledge = 0
             this.strike(g, 2)
-        } else if (g.hurt <= 0) this.hurt(g.x)
+        } else if (g.hurt <= 0 && !g.fleeing && g.kind < Kind.Miser) this.hurt(g.x)      // Scrooge never touches anybody
     }
 
     private strike(g: Foe, damage: number) {
         if (g.hurt > 0) return
+        if (g.kind == Kind.Miser) {
+            // he gets away, but he drops his cookies
+            g.hurt = 0.9
+            this.play(Sound.Stomp)
+            for (let i = -1; i < 2; i++) this.treats.push(new Treat(clamp(g.x + i * 12, g.home.x + 8, g.home.end() - 8), g.home.top(g.x) - 16, Food.Cookie))
+            this.scare(g)
+            return
+        }
         g.health -= damage
         g.hurt = 0.9
         this.play(Sound.Stomp)
-        const color = [7, 7, 2, 10, 10][g.kind]
+        const color = [7, 7, 2, 10, 10, 5, 5][g.kind]
         for (let i = 0; i < 8; i++) this.dust(g.x, g.y - 8, i % 2 ? color : 1)
         if (g.health > 0) {
-            if (g.kind == Kind.RatKing) {
+            if (g.kind == Kind.RatKing || g.kind == Kind.Scrooge) {
                 // halfway through he drops some milk
                 const half = HEALTH[g.kind] / 2
                 if (g.health <= half && g.health + damage > half)
                     this.treats.push(new Treat(g.home.x + g.home.w / 2, g.home.top(g.home.x + g.home.w / 2) - 14, Food.Milk))
+                if (g.kind == Kind.Scrooge) {
+                    this.leap(g)
+                    return
+                }
                 // he bolts for the far side of the roof, out from under Santa
                 g.face = g.x < (g.home.x + g.home.end()) / 2 ? 1 : -1
                 g.mood = Mood.Charge
@@ -538,7 +658,10 @@ class Quest extends Run {
         }
         this.eat(2)
         if (g.kind == Kind.BigGrump) this.tell("BIG GRUMP IS BEATEN!")
-        else if (g.kind == Kind.RatKing) {
+        else if (g.kind == Kind.Scrooge) {
+            this.tell("BLESS US, EVERY ONE!")
+            this.play(Sound.Magic)
+        } else if (g.kind == Kind.RatKing) {
             this.tell("THE RAT KING IS BEATEN!")
             for (const f of this.foes) if (f.kind == Kind.Rat) f.health = 0      // the rest run away
         }
@@ -672,7 +795,7 @@ class Quest extends Run {
             this.ending = "LEVEL CLEAR!"
         } else if (this.nag <= 0) {
             this.nag = 3
-            this.tell(left > 0 ? left + " MORE TO DELIVER!" : this.foes.some(g => g.kind == Kind.RatKing) ? "BEAT THE RAT KING!" : "BEAT THE BIG GRUMP!")
+            this.tell(left > 0 ? left + " MORE TO DELIVER!" : "BEAT " + (this.foes.some(g => g.kind == Kind.Scrooge) ? "SCROOGE!" : this.foes.some(g => g.kind == Kind.RatKing) ? "THE RAT KING!" : "THE BIG GRUMP!"))
         }
     }
 }

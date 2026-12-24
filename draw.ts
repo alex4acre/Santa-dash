@@ -376,6 +376,14 @@ namespace Draw {
         // the Rat King shakes just before he charges
         if (g.mood == Mood.Ready) x += Math.floor(q.time * 20) % 2 * 2 - 1
         t.drawTransparentImage(p, x - (p.width >> 1), y - p.height)
+        if (g.kind >= Kind.Miser) {
+            // he lifts a money bag before he throws, and counts coins when he rests
+            if (g.mood == Mood.Tired) for (let i = 0; i < 3; i++) {
+                const u = (q.time * 1.5 + i / 3) % 1
+                t.fillRect(x + g.face * 9 - 1, y - 8 - u * 9, 3, 2, 5)
+            } else if (!g.fleeing && g.throwing < 0.45) t.drawTransparentImage(Art.JUNK[BAG], x + g.face * 6 - 3, y - 25)
+            return
+        }
         if (g.mood == Mood.Tired) for (let i = 0; i < 3; i++) {
             const a = q.time * 7 + i * 2.1
             t.fillRect(x + g.face * 5 + Math.cos(a) * 11, y - p.height + Math.sin(a) * 3, 2, 2, 5)

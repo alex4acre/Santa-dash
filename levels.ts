@@ -7,6 +7,7 @@
 //   g  grump              b  the big grump           l  tangled lights
 //   n  nutcracker         r  little rat              R  the Rat King
 //   o  homeowner with a ladder
+//   x  Scrooge, who runs away                       X  Scrooge's last stand
 //   k  cookies            m  milk                    s  sleigh with reindeer
 //   u  umbrella           .  nothing, just space
 // Put these first to change the house itself:
@@ -46,5 +47,17 @@ const LEVELS = [
     ]),
     new Level("RAT KING CASTLE", 9, true, [
         ".c", "^r.c", "-c.n", "fo.m", "+h.c", "m.n.r", "..s..", "vfo.c", "~c.r", "g.c.n", "^c.oc", "mk.m", "..R..", "."
+    ]),
+    new Level("COUNTING HOUSE ROW", 9, false, [
+        ".c", "c.x", "^f.c", "+co", "-m.c", "c.l.x", "h.co", "~c", "^c.x", "k.f", "c.m.c", "."
+    ]),
+    new Level("HUMBUG HILL", 9, false, [
+        "..c", "+c.x", "+co", "-c.k", "-f.c", "+m.x", "^c.o", "~-c", "vc.l", "+f.c.x", "-mo.c", "c.c", "."
+    ]),
+    new Level("SCROOGE ALLEY", 11, true, [
+        ".c", "^c.x", "u.c", "..s..", "co.c", "vf.x", "~c.c", "m.l.c", "+c.x", "-f.co", "h.k", "^c.m.x", "vc.c", "c.o", "."
+    ]),
+    new Level("THE LAST STAND", 8, true, [
+        ".c", "co.x", "^f.c", "-m.c", "c.x", "vp.o", "+c.k", "-f.x", "c.m.o", "^c.c", "um", "..X..", "."
     ])
 ]

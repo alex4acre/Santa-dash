@@ -47,6 +47,15 @@ namespace Songs {
         B4:2 A4:2 G4:2 | D5:2 D4:2 D4 D4 | E4:2 A4:2 F#4:2 | G4:4 D4:2`,
         "G C A D B Em D G G D A D G D D G")
 
+    // Traditional. In A Christmas Carol somebody sings it at Scrooge's door.
+    export const GodRestYe = new Song(176, 4, 2, true, `
+        E4:2 B4:2 B4:2 A4:2 | G4:2 F#4:2 E4:2 D4:2 | E4:2 F#4:2 G4:2 A4:2 | B4:6 E4:2 |
+        E4:2 B4:2 B4:2 A4:2 | G4:2 F#4:2 E4:2 D4:2 | E4:2 F#4:2 G4:2 A4:2 | B4:6 B4:2 |
+        C5:2 A4:2 B4:2 C5:2 | D5:2 E5:2 B4:2 A4:2 | G4:2 E4:2 F#4:2 G4:2 | A4:4 G4:2 A4:2 |
+        B4:4 C5:2 B4:2 | B4:2 A4:2 G4:2 F#4:2 | E4:4 G4 F#4 E4:2 | A4:4 G4:2 A4:2 |
+        B4:2 C5:2 D5:2 E5:2 | B4:2 A4:2 G4:2 F#4:2 | E4:6 E4:2`,
+        "Em Em C,Am B Em Em C,Am B Am G Em Am G,Em Em,B Em Am G Em,B Em")
+
     // Franz Gruber, 1818
     export const SilentNight = new Song(100, 3, 2, false, `
         G4:3 A4 G4:2 | E4:6 | G4:3 A4 G4:2 | E4:6 | D5:4 D5:2 | B4:6 | C5:4 C5:2 | G4:6 |
